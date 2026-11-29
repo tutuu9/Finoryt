@@ -1,7 +1,7 @@
-# Backlog (draft GitHub issues)
+# Backlog
 
-Draft issues, not yet created on GitHub. Each: ID, title, labels, priority, dependencies, acceptance criteria. Priority: **P0** = needed for the first end-to-end scenario, **P1** = public MVP, **P2** = later.
+The backlog lives in **GitHub Issues**: [Roadmap tracker (#53)](https://github.com/tutuu9/Finoryt/issues/53) lists every task by stage; each stage is a [milestone](https://github.com/tutuu9/Finoryt/milestones). Issues are titled `[FIN-xxx] …` and labeled `type:*`, `area:*`, `priority:P0|P1|P2`.
 
-Files: [stage-0-1.md](stage-0-1.md) · [stage-2.md](stage-2.md) · [stage-3-4.md](stage-3-4.md) · [stage-5.md](stage-5.md)
+The files in this folder are the original drafts (2026-11-29) and are kept for history only; GitHub Issues are the source of truth. Since then the plan changed to API-first for exchanges ([ADR-0010](../adr/0010-api-first-exchanges.md)).
 
-Labels: `stage:*`, `area:{tax-engine,ledger,import,integration,nbp,api,web,infra,security,docs}`, `type:{feature,research,chore}`, `priority:P0|P1|P2`.
+Drafts: [stage-0-1.md](stage-0-1.md) · [stage-2.md](stage-2.md) · [stage-3-4.md](stage-3-4.md) · [stage-5.md](stage-5.md)
