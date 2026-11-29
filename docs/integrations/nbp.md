@@ -28,6 +28,10 @@ Amounts in foreign currency are converted with the **NBP average rate from the l
 
 PLN amounts need no conversion. A crypto price (e.g. BTC/EUR) and a fiat rate (EUR/PLN) are separate inputs.
 
+### Implementation
+
+`packages/integrations/src/nbp/rates.ts` — `NbpRateService.rateForEvent(currency, eventDate)` queries the 14 days before the event, picks the latest `effectiveDate` strictly before it, caches the fetched range (including "no table" days from 404s) and parses `mid` from the **source text** of the JSON (no float rounding). `prefetchYear` loads a year in ≤ 93-day chunks. Live-checked on 2026-11-29: EUR for 2026-01-02 → 251/A/NBP/2025 (4.2267); for 2026-01-07 → 002/A/NBP/2026 (4.2110).
+
 ### Caching
 
 Rates are immutable once published → cache permanently in `FxRate`, prefetch by 93-day windows per currency/year. Manual override requires reason + evidence and is audited.

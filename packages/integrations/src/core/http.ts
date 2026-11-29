@@ -44,6 +44,8 @@ export interface RequestSpec {
   throttleKey?: string;
   minIntervalMs?: number;
   signed?: boolean;
+  /** Return the response body as text instead of parsed JSON (e.g. to keep decimal source text). */
+  rawText?: boolean;
 }
 
 export interface HttpClientOptions {
@@ -162,6 +164,8 @@ export class HttpClient {
         const detail = text ? `: ${snippet(text)}` : '';
         throw new HttpError(`HTTP ${response.status} for ${spec.method} ${spec.path}${detail}`, response.status, spec.path, snippet(text));
       }
+
+      if (response.ok && spec.rawText) return text as T;
 
       let parsed: unknown = undefined;
       if (response.ok) {

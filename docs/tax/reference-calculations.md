@@ -2,6 +2,8 @@
 
 Expected values for deterministic tests in `packages/tax-engine/poland`. NBP rates below are **real published values** (fetched from `api.nbp.pl` on 2026-11-29); all operations are synthetic.
 
+Executable version: `packages/tax-engine/test/reference-calculations.test.ts` (and NBP date selection in `packages/integrations/test/nbp.test.ts`).
+
 Assumption A1 ⚠: each foreign-currency amount is converted separately and rounded to 0.01 PLN (half-up) before summing.
 
 ## NBP rates used (EUR, table A)

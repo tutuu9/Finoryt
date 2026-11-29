@@ -8,3 +8,4 @@ export * from './bybit-eu/client.js';
 export * from './bybit-eu/sync.js';
 export * from './mexc/client.js';
 export * from './mexc/sync.js';
+export * from './nbp/rates.js';
