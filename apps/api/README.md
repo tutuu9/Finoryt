@@ -20,6 +20,15 @@ NestJS 12 (ESM) REST API and background worker (pg-boss) for Finoryt.
 - Credentials are encrypted with AES-256-GCM (random IV, account id as AAD) using `CREDENTIALS_KEYS`; only a masked key is ever returned. OKX EU keys are rejected unless their permission is exactly `read_only`; Bybit EU and MEXC keys are marked "unverifiable".
 - Foreign or unknown ids return 404. All changes are written to the audit log without secret values.
 
+## In-app sync (OKX EU)
+
+- `POST /api/v1/accounts/:id/sync` (202) creates a `SyncRun` and queues job `sync.account` (pg-boss, `singletonKey` = account, 2 retries with backoff). At most one queued/running run per account — enforced by the partial unique index `SyncRun_one_active_per_account` (409 `SYNC_ALREADY_RUNNING`). Runs stuck for over 2 hours are released as `STALE`.
+- The worker re-checks that run, account and user match the job, decrypts the credential, runs the read-only OKX sync into memory, then writes raw records (`createMany … skipDuplicates`), new events with legs and a rule classification per chunk in one transaction. Retrying or re-syncing never duplicates data.
+- Incremental: a new run starts at the end of the last completed run minus 7 days (first run: 2021-02-01).
+- Status `SUCCEEDED`, `PARTIAL` (a dataset failed or rows could not be parsed — listed in `stats.issues`), or `FAILED` with `errorCode` / `errorMessage` (exchange error text, never secrets).
+- `GET /api/v1/accounts/:id/sync-runs`, `GET /api/v1/sync-runs/:id`, `GET /api/v1/accounts/:id/coverage` (covered period and stored record count per dataset, plus source limitations such as "spot fills only for 3 months").
+- Bybit EU and MEXC: 422 `SOURCE_SYNC_NOT_SUPPORTED` until their mappings exist (#26, #27).
+
 Conventions:
 
 - Configuration from environment, validated with zod at startup (`src/config.ts`); invalid values are reported by name only.

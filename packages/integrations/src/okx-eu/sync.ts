@@ -4,7 +4,7 @@
  * Mapping to ledger events is a later step; here we only collect complete raw data.
  */
 import { downloadBinary, type FetchLike, type Logger } from '../core/http.js';
-import { SyncOutput } from '../core/output.js';
+import type { SyncSink } from '../core/output.js';
 import { OkxEuClient } from './client.js';
 
 export const OKX_ADAPTER_VERSION = '0.1.0';
@@ -83,7 +83,7 @@ export async function paginateByTs(
 
 export interface OkxSyncOptions {
   client: OkxEuClient;
-  output: SyncOutput;
+  output: SyncSink;
   /** Earliest timestamp to keep (ms). OKX history starts 2021-02-01. */
   fromMs: number;
   logger: Logger;
@@ -205,7 +205,7 @@ export interface ArchiveResult {
 
 export async function okxArchive(
   client: OkxEuClient,
-  output: SyncOutput,
+  output: SyncSink,
   year: string,
   quarter: Quarter,
   logger: Logger,

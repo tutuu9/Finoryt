@@ -6,13 +6,15 @@ import { DatabaseModule } from './database.module.js';
 import { HealthController } from './health/health.controller.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AccountsModule } from './accounts/accounts.module.js';
+import { JobsModule } from './jobs/job-queue.js';
+import { SyncModule } from './sync/sync.module.js';
 
 @Module({})
 export class AppModule {
   static forRoot(config: AppConfig): DynamicModule {
     return {
       module: AppModule,
-      imports: [DatabaseModule.forRoot(config), AuthModule.forRoot(config), AccountsModule.forRoot(config)],
+      imports: [DatabaseModule.forRoot(config), JobsModule.forRoot(), AuthModule.forRoot(config), AccountsModule.forRoot(config), SyncModule],
       controllers: [HealthController],
       providers: [{ provide: APP_FILTER, useClass: ProblemDetailsFilter }],
     };

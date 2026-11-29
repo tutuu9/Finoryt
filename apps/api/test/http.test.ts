@@ -10,6 +10,7 @@ import { Public } from '../src/auth/session.guard.js';
 import { configureApp } from '../src/bootstrap.js';
 import { loadConfig } from '../src/config.js';
 import { DATABASE_PING } from '../src/database.module.js';
+import { JOB_QUEUE } from '../src/jobs/job-queue.js';
 import { TEST_ORIGIN, testConfig } from './helpers.js';
 
 const config = testConfig();
@@ -40,6 +41,8 @@ async function appWith(fakes: Fakes = {}): Promise<NestExpressApplication> {
     .useValue({ ping: fakes.ping ?? (async () => undefined) })
     .overrideProvider(AuthService)
     .useValue(fakeAuth)
+    .overrideProvider(JOB_QUEUE)
+    .useValue({ send: async () => 'job-1' })
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false, bodyParser: false });
   await configureApp(app, config);

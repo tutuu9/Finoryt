@@ -166,8 +166,13 @@ model SyncRun {
   periodTo       DateTime?  @db.Timestamptz(3)
   /// Counts per dataset, skipped reasons, warnings — no raw values.
   stats          Json       @default("{}")
+  /// Stable error code and exchange/system message (never secrets) when the run failed.
+  errorCode      String?
+  errorMessage   String?
   startedAt      DateTime   @default(now()) @db.Timestamptz(3)
   finishedAt     DateTime?  @db.Timestamptz(3)
+  // Partial unique index "SyncRun_one_active_per_account" (one QUEUED/RUNNING run per account)
+  // is created in migration 20261129120000_sync — Prisma schema cannot express it.
 
   account    ExchangeAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   rawRecords RawRecord[]

@@ -1,0 +1,171 @@
+/**
+ * In-app sync end to end on a real PostgreSQL: API queues the job in pg-boss, a worker processes it
+ * against a fake OKX API (synthetic fixture), data lands in the ledger tables. Skipped without Docker
+ * locally; mandatory in CI.
+ */
+import 'reflect-metadata';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { getContainerRuntimeClient } from 'testcontainers';
+import { OkxEuClient } from '@finoryt/integrations';
+import { PgBoss } from 'pg-boss';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { applyMigrationsForTests, createPrismaClient, type PrismaClient } from '@finoryt/database';
+import { AppModule } from '../src/app.module.js';
+import { CredentialCipher } from '../src/accounts/credential-cipher.js';
+import { CREDENTIAL_VERIFIER } from '../src/accounts/credential-verifier.js';
+import { AuthService } from '../src/auth/auth.service.js';
+import { configureApp } from '../src/bootstrap.js';
+import { PGBOSS_SCHEMA } from '../src/jobs/job-queue.js';
+import { SyncService } from '../src/sync/sync.service.js';
+import { createJobs, registerJobs } from '../src/worker/jobs.js';
+import { fakeOkxFetch } from './fake-okx.js';
+import { TEST_ORIGIN, testConfig } from './helpers.js';
+
+const dockerAvailable = await getContainerRuntimeClient().then(
+  () => true,
+  () => false,
+);
+if (!dockerAvailable && process.env.CI) throw new Error('Docker is required for integration tests in CI');
+
+const USER = { email: 'sync-owner@example.test', name: 'Owner', password: 'synthetic sync password 1' };
+const noSleep = async (): Promise<void> => undefined;
+
+describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
+  let container: StartedPostgreSqlContainer;
+  let prisma: PrismaClient;
+  let app: NestExpressApplication;
+  let worker: PgBoss;
+  let agent: ReturnType<typeof request.agent>;
+  let userId: string;
+  let accountId: string;
+  let cipher: CredentialCipher;
+  const okx = fakeOkxFetch();
+
+  const waitForRun = async (runId: string): Promise<{ status: string; stats: Record<string, unknown>; errorCode: string | null }> => {
+    for (let i = 0; i < 120; i++) {
+      const run = await prisma.syncRun.findUniqueOrThrow({ where: { id: runId } });
+      if (!['QUEUED', 'RUNNING'].includes(run.status)) return { status: run.status, stats: run.stats as Record<string, unknown>, errorCode: run.errorCode };
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    throw new Error('sync did not finish');
+  };
+
+  beforeAll(async () => {
+    container = await new PostgreSqlContainer('postgres:17-alpine').start();
+    const url = container.getConnectionUri();
+    await applyMigrationsForTests(url);
+    prisma = createPrismaClient(url);
+    const config = testConfig(url);
+    cipher = new CredentialCipher(config.credentialKeys);
+
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
+      .overrideProvider(CREDENTIAL_VERIFIER)
+      .useValue({ verify: async () => ({ status: 'verified', permission: 'read_only' }) })
+      .compile();
+    app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false, bodyParser: false });
+    await configureApp(app, config);
+    await app.init();
+
+    worker = new PgBoss({ connectionString: url, schema: PGBOSS_SCHEMA });
+    await worker.start();
+    await registerJobs(worker, createJobs({ prisma, cipher, okxClient: (c) => new OkxEuClient({ credentials: { apiKey: c.apiKey, apiSecret: c.apiSecret, passphrase: c.passphrase ?? '' }, fetch: okx.fetch, sleep: noSleep }) }));
+
+    userId = (await app.get(AuthService).createUserWithPassword(USER)).id;
+    agent = request.agent(app.getHttpServer());
+    await agent.post('/api/auth/sign-in/email').set('Origin', TEST_ORIGIN).send({ email: USER.email, password: USER.password }).expect(200);
+    accountId = (await agent.post('/api/v1/accounts').set('Origin', TEST_ORIGIN).send({ source: 'OKX_EU', label: 'OKX' }).expect(201)).body.id;
+  }, 180_000);
+
+  afterAll(async () => {
+    await worker?.stop({ graceful: false });
+    await app?.close();
+    await prisma?.$disconnect();
+    await container?.stop();
+  });
+
+  it('refuses to sync without credentials and for sources without in-app sync', async () => {
+    expect(JSON.parse((await agent.post(`/api/v1/accounts/${accountId}/sync`).set('Origin', TEST_ORIGIN).expect(422)).text)).toMatchObject({ code: 'CREDENTIAL_NOT_FOUND' });
+    const bybit = (await agent.post('/api/v1/accounts').set('Origin', TEST_ORIGIN).send({ source: 'BYBIT_EU', label: 'Bybit' }).expect(201)).body.id;
+    expect(JSON.parse((await agent.post(`/api/v1/accounts/${bybit}/sync`).set('Origin', TEST_ORIGIN).expect(422)).text)).toMatchObject({ code: 'SOURCE_SYNC_NOT_SUPPORTED' });
+  });
+
+  it('first sync stores raw records, events, legs and classifications', async () => {
+    await agent.put(`/api/v1/accounts/${accountId}/credentials`).set('Origin', TEST_ORIGIN).send({ apiKey: 'readonly-key-synthetic', apiSecret: 'synthetic-secret-value', passphrase: 'synthetic' }).expect(200);
+    const queued = await agent.post(`/api/v1/accounts/${accountId}/sync`).set('Origin', TEST_ORIGIN).expect(202);
+    expect(queued.body.status).toBe('QUEUED');
+
+    const run = await waitForRun(queued.body.id);
+    expect(run.status).toBe('PARTIAL'); // the fixture contains one malformed fill on purpose
+    expect(run.stats).toMatchObject({ rawFetched: 23, rawInserted: 23, rawDuplicates: 0, issues: { 'spot-fills: fillSz is a JSON number; expected a string': 1 } });
+
+    expect(await prisma.rawRecord.count({ where: { accountId } })).toBe(23);
+    const events = await prisma.ledgerEvent.findMany({ where: { accountId }, include: { legs: true, classifications: true } });
+    expect(events.length).toBe(run.stats.eventsInserted);
+    expect(events.every((e) => e.classifications.length === 1)).toBe(true);
+    const buy = events.find((e) => e.rawKeys.includes('ext:spot-fills:b-fill-1'));
+    expect(buy?.legs.map((l) => [l.role, l.asset, l.quantity.toFixed()]).sort()).toEqual([['FEE', 'BTC', '0.00001'], ['IN', 'BTC', '0.01'], ['OUT', 'EUR', '950.005']]);
+    expect(buy?.localDate.toISOString().slice(0, 10)).toBe('2026-03-10');
+    expect(events.filter((e) => e.classifications[0]?.reviewStatus === 'NEEDS_REVIEW').length).toBe(run.stats.needsReview);
+  });
+
+  it('a second sync with the same data adds nothing (idempotent)', async () => {
+    // Pull the incremental start back so the overlap window re-fetches the March fixture.
+    await prisma.syncRun.updateMany({ where: { accountId, status: { in: ['SUCCEEDED', 'PARTIAL'] } }, data: { periodTo: new Date('2026-03-01T00:00:00Z') } });
+    const before = { raw: await prisma.rawRecord.count(), events: await prisma.ledgerEvent.count(), legs: await prisma.eventLeg.count(), cls: await prisma.classification.count() };
+    const queued = await agent.post(`/api/v1/accounts/${accountId}/sync`).set('Origin', TEST_ORIGIN).expect(202);
+    const run = await waitForRun(queued.body.id);
+    expect(run.stats).toMatchObject({ rawFetched: 23, rawInserted: 0, rawDuplicates: 23, eventsInserted: 0 });
+    expect({ raw: await prisma.rawRecord.count(), events: await prisma.ledgerEvent.count(), legs: await prisma.eventLeg.count(), cls: await prisma.classification.count() }).toEqual(before);
+  });
+
+  it('only one active run per account (API and database)', async () => {
+    await worker.offWork('sync.account'); // keep the next run queued
+    try {
+      await agent.post(`/api/v1/accounts/${accountId}/sync`).set('Origin', TEST_ORIGIN).expect(202);
+      expect(JSON.parse((await agent.post(`/api/v1/accounts/${accountId}/sync`).set('Origin', TEST_ORIGIN).expect(409)).text)).toMatchObject({ code: 'SYNC_ALREADY_RUNNING' });
+      await expect(prisma.syncRun.create({ data: { userId, accountId, origin: 'API', adapterVersion: 'x' } })).rejects.toMatchObject({ code: 'P2002' });
+    } finally {
+      await registerJobs(worker, createJobs({ prisma, cipher, okxClient: (c) => new OkxEuClient({ credentials: { apiKey: c.apiKey, apiSecret: c.apiSecret, passphrase: c.passphrase ?? '' }, fetch: okx.fetch, sleep: noSleep }) }).filter((j) => j.name === 'sync.account'));
+    }
+    const pending = await prisma.syncRun.findFirstOrThrow({ where: { accountId, status: { in: ['QUEUED', 'RUNNING'] } } });
+    expect(['SUCCEEDED', 'PARTIAL']).toContain((await waitForRun(pending.id)).status);
+  });
+
+  it('run journal and coverage are visible to the owner only', async () => {
+    const runs = (await agent.get(`/api/v1/accounts/${accountId}/sync-runs`).expect(200)).body;
+    expect(runs.length).toBe(3);
+    const coverage = (await agent.get(`/api/v1/accounts/${accountId}/coverage`).expect(200)).body;
+    expect(coverage.datasets.find((d: { name: string }) => d.name === 'spot-fills')).toMatchObject({ records: 5, from: '2026-03-10T10:00:00.120Z', historyLimit: expect.stringContaining('3 months') });
+    expect(coverage.limitations.join(' ')).toContain('okx-archive');
+
+    await app.get(AuthService).createUserWithPassword({ email: 'other-sync@example.test', name: 'O', password: 'synthetic other password 3' });
+    const other = request.agent(app.getHttpServer());
+    await other.post('/api/auth/sign-in/email').set('Origin', TEST_ORIGIN).send({ email: 'other-sync@example.test', password: 'synthetic other password 3' }).expect(200);
+    await other.get(`/api/v1/accounts/${accountId}/sync-runs`).expect(404);
+    await other.get(`/api/v1/accounts/${accountId}/coverage`).expect(404);
+    await other.post(`/api/v1/accounts/${accountId}/sync`).set('Origin', TEST_ORIGIN).expect(404);
+    await other.get(`/api/v1/sync-runs/${runs[0].id}`).expect(404);
+  });
+
+  it('the worker ignores jobs whose payload does not match the owner', async () => {
+    const run = await prisma.syncRun.create({ data: { userId, accountId, origin: 'API', adapterVersion: 'x' } });
+    const service = new SyncService({ prisma, cipher, okxClient: () => { throw new Error('must not be called'); } });
+    const otherUser = await prisma.user.findUniqueOrThrow({ where: { email: 'other-sync@example.test' } });
+    expect(await service.run({ userId: otherUser.id, accountId, syncRunId: run.id })).toEqual({ status: 'IGNORED' });
+    expect((await prisma.syncRun.findUniqueOrThrow({ where: { id: run.id } })).status).toBe('QUEUED');
+    await prisma.syncRun.update({ where: { id: run.id }, data: { status: 'FAILED' } });
+  });
+
+  it('exchange errors fail the run with a stored code and no secrets', async () => {
+    const run = await prisma.syncRun.create({ data: { userId, accountId, origin: 'API', adapterVersion: 'x' } });
+    const failing = fakeOkxFetch({ failConfig: true });
+    const service = new SyncService({ prisma, cipher, okxClient: (c) => new OkxEuClient({ credentials: { apiKey: c.apiKey, apiSecret: c.apiSecret, passphrase: c.passphrase ?? '' }, fetch: failing.fetch, sleep: noSleep }) });
+    expect(await service.run({ userId, accountId, syncRunId: run.id })).toMatchObject({ status: 'FAILED', errorCode: 'EXCHANGE_ERROR' });
+    const stored = await prisma.syncRun.findUniqueOrThrow({ where: { id: run.id } });
+    expect(stored.errorMessage).toContain('401');
+    expect(stored.errorMessage).not.toContain('synthetic-secret-value');
+  });
+});

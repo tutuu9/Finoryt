@@ -40,7 +40,36 @@ interface DatasetState extends DatasetMeta {
   files: string[];
 }
 
-export class SyncOutput {
+/** Where a sync writes what it downloads: files on disk (CLI) or memory (app → database). */
+export interface SyncSink {
+  declare(name: string, meta: DatasetMeta): void;
+  append(name: string, records: readonly unknown[]): void;
+  writeFile(name: string, relativePath: string, bytes: Uint8Array): string;
+  warn(message: string): void;
+}
+
+/** Collects datasets in memory; used by the app to persist raw records in PostgreSQL. */
+export class MemorySink implements SyncSink {
+  readonly datasets = new Map<string, DatasetMeta & { records: unknown[] }>();
+  readonly warnings: string[] = [];
+
+  declare(name: string, meta: DatasetMeta): void {
+    if (!this.datasets.has(name)) this.datasets.set(name, { ...meta, records: [] });
+  }
+  append(name: string, records: readonly unknown[]): void {
+    const dataset = this.datasets.get(name);
+    if (!dataset) throw new Error(`Dataset ${name} not declared`);
+    dataset.records.push(...records);
+  }
+  writeFile(): string {
+    throw new Error('Binary files are not supported by the in-memory sink');
+  }
+  warn(message: string): void {
+    this.warnings.push(message);
+  }
+}
+
+export class SyncOutput implements SyncSink {
   readonly dir: string;
   private readonly datasets = new Map<string, DatasetState>();
   private readonly warnings: string[] = [];

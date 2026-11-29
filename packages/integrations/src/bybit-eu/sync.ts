@@ -4,7 +4,7 @@
  */
 import { basename } from 'node:path';
 import { downloadBinary, type FetchLike, type Logger, type Sleep } from '../core/http.js';
-import { SyncOutput } from '../core/output.js';
+import type { SyncSink } from '../core/output.js';
 import { DAY_MS, isoDate, startOfUtcDay, windows } from '../core/time.js';
 import { BYBIT_EU_TAX_PATHS, type BybitEuClient } from './client.js';
 
@@ -65,7 +65,7 @@ export function isBybitDownloadHost(hostname: string): boolean {
 
 export interface BybitSyncOptions {
   client: BybitEuClient;
-  output: SyncOutput;
+  output: SyncSink;
   /** Optional earliest date (ms); defaults to the account registration date. */
   fromMs?: number;
   reports?: BybitReportKey[];

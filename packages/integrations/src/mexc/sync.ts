@@ -3,7 +3,7 @@
  * deposit/withdraw history max 90 days per query. Full history requires the web Account Data Export.
  */
 import type { Logger } from '../core/http.js';
-import { SyncOutput } from '../core/output.js';
+import type { SyncSink } from '../core/output.js';
 import { DAY_MS, windows } from '../core/time.js';
 import type { MexcClient } from './client.js';
 
@@ -14,7 +14,7 @@ type Row = Record<string, unknown>;
 
 export interface MexcSyncOptions {
   client: MexcClient;
-  output: SyncOutput;
+  output: SyncSink;
   fromMs: number;
   symbols?: string[];
   now?: () => number;

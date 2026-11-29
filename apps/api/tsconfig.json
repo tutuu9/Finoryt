@@ -17,6 +17,12 @@
     },
     {
       "path": "../../packages/integrations"
+    },
+    {
+      "path": "../../packages/ledger"
+    },
+    {
+      "path": "../../packages/shared"
     }
   ]
 }
