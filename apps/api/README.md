@@ -36,6 +36,14 @@ NestJS 12 (ESM) REST API and background worker (pg-boss) for Finoryt.
 - `GET /api/v1/tax-years/:year/snapshots`, `GET /api/v1/snapshots/:id`, `GET /api/v1/snapshots/:id/verify` (recomputes from the stored input and compares hash and fields).
 - Years without a rule set (e.g. 2027) → 422 `UNSUPPORTED_YEAR`. Carry-forward rows (`CarryForward`, from the previous year) are passed to the engine; their API comes with #34.
 
+## Operations and review
+
+- `GET /api/v1/events?year=&type=&review=&accountId=&asset=&q=&sort=&page=&pageSize=` — paginated operations (max 100 per page) with legs and the current classification.
+- `GET /api/v1/review` — operations whose current classification is `NEEDS_REVIEW`, plus counts per rule.
+- `GET /api/v1/events/:id` (URL-encode the id) — legs, raw records, full classification history, and the PLN amounts / NBP rates applied in the latest calculation of that year.
+- `POST /api/v1/events/:id/classification {kind, reason, lines?}` — manual decision (reason required; taxable kinds need explicit lines or reuse the rule's lines); `POST /api/v1/events/:id/classification/reset {reason}` — back to the rule.
+- Classifications are append-only: a decision supersedes the current row (history kept) and is written to the audit log with before/after. A partial unique index (`Classification_one_current_per_event`) guarantees one current classification even under concurrent decisions (409 `CLASSIFICATION_CHANGED`).
+
 Conventions:
 
 - Configuration from environment, validated with zod at startup (`src/config.ts`); invalid values are reported by name only.

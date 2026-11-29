@@ -290,6 +290,8 @@ model Classification {
 
   event LedgerEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
+  // Partial unique index "Classification_one_current_per_event" (supersededAt IS NULL) is created in
+  // migration 20261129140000_classification_current — Prisma schema cannot express it.
   @@index([eventId, supersededAt])
 }
 

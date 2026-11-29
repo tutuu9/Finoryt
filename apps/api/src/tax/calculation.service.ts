@@ -10,6 +10,7 @@ import { toTaxEntries, type Classification, type LedgerEvent } from '@finoryt/le
 import { calculatePit38Crypto, ruleSetForYear, type CalculationInput, type CalculationResult, type CarryForwardCandidate } from '@finoryt/tax-engine';
 import { canonicalJson } from '@finoryt/shared';
 import { RatesRepository } from './rates.repository.js';
+import { toClassification, toLedgerEvent } from '../events/ledger-rows.js';
 
 export class CalculationError extends Error {
   constructor(readonly code: string, message: string) {
@@ -57,21 +58,12 @@ export class CalculationService {
     const classifications = new Map<string, Classification>();
     const currencies = new Set<string>();
     for (const row of rows) {
-      events.push({
-        id: row.id,
-        source: row.account.source,
-        accountId: row.accountId,
-        type: row.type,
-        ...(row.channel && { channel: row.channel as LedgerEvent['channel'] }),
-        occurredAt: row.occurredAt.toISOString(),
-        legs: row.legs.map((l) => ({ role: l.role, asset: l.asset, quantity: l.quantity.toFixed() })),
-        rawKeys: row.rawKeys,
-      });
+      events.push(toLedgerEvent(row));
       const c = row.classifications[0];
       if (c) {
-        const lines = (c.lines as unknown as Classification['lines']) ?? [];
-        classifications.set(row.id, { eventId: row.id, kind: c.kind as Classification['kind'], reviewStatus: c.reviewStatus, ruleId: c.ruleId, reasons: c.reasons, lines });
-        for (const l of lines) if (l.currency.toUpperCase() !== 'PLN' && l.taxKind !== 'NEEDS_REVIEW') currencies.add(l.currency.toUpperCase());
+        const classification = toClassification(c);
+        classifications.set(row.id, classification);
+        for (const l of classification.lines) if (l.currency.toUpperCase() !== 'PLN' && l.taxKind !== 'NEEDS_REVIEW') currencies.add(l.currency.toUpperCase());
       }
     }
 

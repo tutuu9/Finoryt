@@ -9,13 +9,14 @@ import { AccountsModule } from './accounts/accounts.module.js';
 import { JobsModule } from './jobs/job-queue.js';
 import { SyncModule } from './sync/sync.module.js';
 import { TaxModule } from './tax/tax.module.js';
+import { EventsModule } from './events/events.module.js';
 
 @Module({})
 export class AppModule {
   static forRoot(config: AppConfig): DynamicModule {
     return {
       module: AppModule,
-      imports: [DatabaseModule.forRoot(config), JobsModule.forRoot(), AuthModule.forRoot(config), AccountsModule.forRoot(config), SyncModule, TaxModule.forRoot()],
+      imports: [DatabaseModule.forRoot(config), JobsModule.forRoot(), AuthModule.forRoot(config), AccountsModule.forRoot(config), SyncModule, TaxModule.forRoot(), EventsModule],
       controllers: [HealthController],
       providers: [{ provide: APP_FILTER, useClass: ProblemDetailsFilter }],
     };
