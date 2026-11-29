@@ -29,6 +29,13 @@ NestJS 12 (ESM) REST API and background worker (pg-boss) for Finoryt.
 - `GET /api/v1/accounts/:id/sync-runs`, `GET /api/v1/sync-runs/:id`, `GET /api/v1/accounts/:id/coverage` (covered period and stored record count per dataset, plus source limitations such as "spot fills only for 3 months").
 - Bybit EU and MEXC: 422 `SOURCE_SYNC_NOT_SUPPORTED` until their mappings exist (#26, #27).
 
+## PIT-38 calculation and snapshots
+
+- `POST /api/v1/tax-years/:year/calculate` (201): active events whose Europe/Warsaw date falls in the year + their current classification → NBP table A rates (last business day before the event; cached permanently in `FxRate`, queried days in `FxCoverage`, today never marked as checked) → `@finoryt/tax-engine` → immutable `ReportSnapshot` with the full engine input, result, rule set, engine version and input hash. Synchronous for now (a year needs at most a few NBP requests).
+- `GET /api/v1/tax-years/:year/summary` — latest snapshot: fields with Polish labels, field numbers (hidden for provisional years), explanations with entry ids for drill-down, blockers (review items, missing rates, provisional rule set), warnings and `stale` (operations, classifications or carry-forward changed after the snapshot).
+- `GET /api/v1/tax-years/:year/snapshots`, `GET /api/v1/snapshots/:id`, `GET /api/v1/snapshots/:id/verify` (recomputes from the stored input and compares hash and fields).
+- Years without a rule set (e.g. 2027) → 422 `UNSUPPORTED_YEAR`. Carry-forward rows (`CarryForward`, from the previous year) are passed to the engine; their API comes with #34.
+
 Conventions:
 
 - Configuration from environment, validated with zod at startup (`src/config.ts`); invalid values are reported by name only.

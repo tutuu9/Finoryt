@@ -23,7 +23,8 @@
     "@finoryt/integrations": "workspace:*",
     "pg": "8.23.1",
     "@finoryt/ledger": "workspace:*",
-    "@finoryt/shared": "workspace:*"
+    "@finoryt/shared": "workspace:*",
+    "@finoryt/tax-engine": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/testing": "12.6.3",

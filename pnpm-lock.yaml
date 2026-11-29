@@ -41,6 +41,9 @@ importers:
       '@finoryt/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@finoryt/tax-engine':
+        specifier: workspace:*
+        version: link:../../packages/tax-engine
       '@nestjs/common':
         specifier: 12.6.3
         version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)

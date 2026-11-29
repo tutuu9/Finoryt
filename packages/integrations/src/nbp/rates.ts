@@ -52,6 +52,22 @@ export class MemoryRateCache implements RateCache {
     const days = this.fetched.get(currency);
     return !!days && eachDay(from, to).every((d) => days.has(d));
   }
+
+  /** Loads previously persisted state (e.g. from the FxRate / FxCoverage tables). */
+  seed(currency: string, rates: readonly NbpRate[], coveredDays: readonly string[]): void {
+    for (const r of rates) this.rates.set(`${currency}:${r.effectiveDate}`, r);
+    const days = this.fetched.get(currency) ?? new Set<string>();
+    for (const d of coveredDays) days.add(d);
+    this.fetched.set(currency, days);
+  }
+
+  /** Everything known for a currency, for persisting back to the database. */
+  snapshot(currency: string): { rates: NbpRate[]; coveredDays: string[] } {
+    return {
+      rates: [...this.rates.values()].filter((r) => r.currency === currency),
+      coveredDays: [...(this.fetched.get(currency) ?? [])].sort(),
+    };
+  }
 }
 
 export function addDays(date: string, days: number): string {

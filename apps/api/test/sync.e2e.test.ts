@@ -22,6 +22,8 @@ import { PGBOSS_SCHEMA } from '../src/jobs/job-queue.js';
 import { SyncService } from '../src/sync/sync.service.js';
 import { createJobs, registerJobs } from '../src/worker/jobs.js';
 import { fakeOkxFetch } from './fake-okx.js';
+import { fakeNbpFetch } from './fake-nbp.js';
+import { NBP_FETCH } from '../src/tax/tax.module.js';
 import { TEST_ORIGIN, testConfig } from './helpers.js';
 
 const dockerAvailable = await getContainerRuntimeClient().then(
@@ -43,6 +45,7 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
   let accountId: string;
   let cipher: CredentialCipher;
   const okx = fakeOkxFetch();
+  const nbp = fakeNbpFetch();
 
   const waitForRun = async (runId: string): Promise<{ status: string; stats: Record<string, unknown>; errorCode: string | null }> => {
     for (let i = 0; i < 120; i++) {
@@ -64,6 +67,8 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
       .overrideProvider(CREDENTIAL_VERIFIER)
       .useValue({ verify: async () => ({ status: 'verified', permission: 'read_only' }) })
+      .overrideProvider(NBP_FETCH)
+      .useValue(nbp.fetch)
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false, bodyParser: false });
     await configureApp(app, config);
@@ -167,5 +172,74 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
     const stored = await prisma.syncRun.findUniqueOrThrow({ where: { id: run.id } });
     expect(stored.errorMessage).toContain('401');
     expect(stored.errorMessage).not.toContain('synthetic-secret-value');
+  });
+
+  // ---- calculation and snapshots (#23) -----------------------------------------------------------
+
+  it('calculates PIT-38 for 2026 from synced operations and NBP rates', async () => {
+    const res = await agent.post('/api/v1/tax-years/2026/calculate').set('Origin', TEST_ORIGIN).expect(201);
+    const { result } = res.body;
+    // Same numbers as the OKX → ledger → engine unit test (EUR mid 4.2500 from the previous weekday):
+    // revenue (480 + 30) × 4.25; costs 950.005×4.25 + 0.48×4.25 + 300×4.25 + 150×4.25
+    expect(result.fields).toMatchObject({ revenue: '2167.50', costsYear: '5952.06', costsPrior: '0.00', income: '0.00', excessCosts: '3784.56', taxDue: '0' });
+    expect(res.body.status).toBe('PRELIMINARY');
+    expect(result.fieldNumbers.revenue).toBeNull(); // 2026 form not verified: no field numbers
+    expect(result.labelsPl.revenue).toBe('Przychód');
+    const codes = result.blockers.map((b: { code: string }) => b.code);
+    expect(codes).toContain('RULE_SET_PROVISIONAL');
+    expect(codes).toContain('NEEDS_REVIEW');
+    expect(codes).not.toContain('MISSING_RATE');
+
+    // drill-down: revenue entries point at stored events with NBP conversions
+    const revenueIds: string[] = result.explanations.revenue.entryIds;
+    expect(revenueIds.length).toBe(2);
+    const entry = result.entries.find((e: { id: string }) => e.id === revenueIds[0]);
+    expect(entry.conversion).toMatchObject({ currency: 'EUR', mid: '4.2500' });
+    const eventId = revenueIds[0]!.split(':').slice(0, -1).join(':');
+    expect(await prisma.ledgerEvent.count({ where: { id: eventId, userId } })).toBe(1);
+
+    // rates are cached in the database; a recalculation does not refetch covered days
+    expect(await prisma.fxRate.count({ where: { currency: 'EUR' } })).toBeGreaterThan(200);
+    const callsBefore = nbp.calls.length;
+    await agent.post('/api/v1/tax-years/2026/calculate').set('Origin', TEST_ORIGIN).expect(201);
+    expect(nbp.calls.length - callsBefore).toBeLessThanOrEqual(1); // at most the range touching "today"
+  });
+
+  it('snapshots are immutable, reproducible and flagged stale after changes', async () => {
+    const summary = (await agent.get('/api/v1/tax-years/2026/summary').expect(200)).body;
+    expect(summary.stale).toBe(false);
+    expect((await agent.get(`/api/v1/snapshots/${summary.id}/verify`).expect(200)).body).toMatchObject({ reproducible: true, inputHash: summary.inputHash });
+    const list = (await agent.get('/api/v1/tax-years/2026/snapshots').expect(200)).body;
+    expect(list.length).toBe(2);
+    expect(list[1].stale).toBe(true);
+
+    // a manual decision on one review item makes the latest snapshot stale
+    const review = await prisma.classification.findFirstOrThrow({ where: { reviewStatus: 'NEEDS_REVIEW', supersededAt: null, event: { userId } } });
+    await prisma.$transaction([
+      prisma.classification.update({ where: { id: review.id }, data: { supersededAt: new Date() } }),
+      prisma.classification.create({ data: { eventId: review.eventId, kind: 'OWN_TRANSFER', reviewStatus: 'MANUAL', ruleId: 'manual', reasons: ['synthetic test decision'], lines: [], decidedBy: userId } }),
+    ]);
+    expect((await agent.get('/api/v1/tax-years/2026/summary').expect(200)).body.stale).toBe(true);
+    const fresh = (await agent.post('/api/v1/tax-years/2026/calculate').set('Origin', TEST_ORIGIN).expect(201)).body;
+    expect(fresh.stale).toBe(false);
+    expect(fresh.inputHash).not.toBe(summary.inputHash);
+  });
+
+  it('a supported year without operations is FINAL with field numbers; unsupported years are refused', async () => {
+    const y2025 = (await agent.post('/api/v1/tax-years/2025/calculate').set('Origin', TEST_ORIGIN).expect(201)).body;
+    expect(y2025.status).toBe('FINAL');
+    expect(y2025.result.fieldNumbers).toMatchObject({ revenue: '36', costsPrior: '38', taxDue: '45' });
+    expect(JSON.parse((await agent.post('/api/v1/tax-years/2027/calculate').set('Origin', TEST_ORIGIN).expect(422)).text)).toMatchObject({ code: 'UNSUPPORTED_YEAR' });
+  });
+
+  it('snapshots of one user are invisible to another', async () => {
+    const own = (await agent.get('/api/v1/tax-years/2026/summary').expect(200)).body;
+    const other = request.agent(app.getHttpServer());
+    await other.post('/api/auth/sign-in/email').set('Origin', TEST_ORIGIN).send({ email: 'other-sync@example.test', password: 'synthetic other password 3' }).expect(200);
+    await other.get(`/api/v1/snapshots/${own.id}`).expect(404);
+    await other.get(`/api/v1/snapshots/${own.id}/verify`).expect(404);
+    expect(JSON.parse((await other.get('/api/v1/tax-years/2026/summary').expect(404)).text)).toMatchObject({ code: 'NO_SNAPSHOT' });
+    const theirs = (await other.post('/api/v1/tax-years/2026/calculate').set('Origin', TEST_ORIGIN).expect(201)).body;
+    expect(theirs.result.fields.revenue).toBe('0.00');
   });
 });

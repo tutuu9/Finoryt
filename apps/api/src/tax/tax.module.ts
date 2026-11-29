@@ -1,0 +1,109 @@
+import { Controller, Get, HttpCode, Inject, Injectable, Module, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Post, UnprocessableEntityException, type DynamicModule } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { PrismaClient } from '@finoryt/database';
+import type { FetchLike } from '@finoryt/integrations';
+import { PRISMA } from '../database.module.js';
+import { CurrentUser } from '../auth/session.guard.js';
+import type { SessionUser } from '../auth/auth.service.js';
+import { CalculationError, CalculationService, type SnapshotView } from './calculation.service.js';
+
+/** Injectable for tests (fake NBP); defaults to the global fetch against api.nbp.pl. */
+export const NBP_FETCH = Symbol('NBP_FETCH');
+export const TODAY = Symbol('TODAY');
+
+function year(value: number): number {
+  if (value < 2019 || value > 2100) throw new UnprocessableEntityException({ code: 'UNSUPPORTED_YEAR', detail: `Tax year ${value} is not supported.` });
+  return value;
+}
+
+@Injectable()
+export class TaxService {
+  private readonly calc: CalculationService;
+  constructor(
+    @Inject(PRISMA) prisma: PrismaClient,
+    @Inject(NBP_FETCH) nbpFetch: FetchLike | null,
+    @Inject(TODAY) today: (() => string) | null,
+  ) {
+    this.calc = new CalculationService(prisma, nbpFetch ?? undefined, today ?? undefined);
+  }
+
+  async calculate(userId: string, taxYear: number): Promise<SnapshotView> {
+    try {
+      return await this.calc.calculate(userId, year(taxYear));
+    } catch (error) {
+      if (error instanceof CalculationError) throw new UnprocessableEntityException({ code: error.code, detail: error.message });
+      throw error;
+    }
+  }
+
+  async latest(userId: string, taxYear: number): Promise<SnapshotView> {
+    const s = await this.calc.latest(userId, year(taxYear));
+    if (!s) throw new NotFoundException({ code: 'NO_SNAPSHOT', detail: 'Run a calculation first.' });
+    return s;
+  }
+
+  list(userId: string, taxYear: number) {
+    return this.calc.list(userId, year(taxYear));
+  }
+
+  async get(userId: string, id: string): Promise<SnapshotView> {
+    const s = await this.calc.get(userId, id);
+    if (!s) throw new NotFoundException({ code: 'SNAPSHOT_NOT_FOUND' });
+    return s;
+  }
+
+  async verify(userId: string, id: string) {
+    try {
+      return await this.calc.verify(userId, id);
+    } catch (error) {
+      if (error instanceof CalculationError) throw new NotFoundException({ code: error.code });
+      throw error;
+    }
+  }
+}
+
+@ApiTags('tax')
+@Controller()
+export class TaxController {
+  constructor(@Inject(TaxService) private readonly tax: TaxService) {}
+
+  @Post('tax-years/:year/calculate')
+  @HttpCode(201)
+  @ApiOperation({ summary: 'Calculate the PIT-38 crypto part for the year and store an immutable snapshot' })
+  calculate(@CurrentUser() user: SessionUser, @Param('year', ParseIntPipe) taxYear: number): Promise<SnapshotView> {
+    return this.tax.calculate(user.id, taxYear);
+  }
+
+  @Get('tax-years/:year/summary')
+  @ApiOperation({ summary: 'Latest snapshot: PIT-38 fields, explanations, blockers, stale flag' })
+  summary(@CurrentUser() user: SessionUser, @Param('year', ParseIntPipe) taxYear: number): Promise<SnapshotView> {
+    return this.tax.latest(user.id, taxYear);
+  }
+
+  @Get('tax-years/:year/snapshots')
+  snapshots(@CurrentUser() user: SessionUser, @Param('year', ParseIntPipe) taxYear: number) {
+    return this.tax.list(user.id, taxYear);
+  }
+
+  @Get('snapshots/:id')
+  snapshot(@CurrentUser() user: SessionUser, @Param('id', new ParseUUIDPipe()) id: string): Promise<SnapshotView> {
+    return this.tax.get(user.id, id);
+  }
+
+  @Get('snapshots/:id/verify')
+  @ApiOperation({ summary: 'Recompute the snapshot from its stored input and compare (reproducibility check)' })
+  verify(@CurrentUser() user: SessionUser, @Param('id', new ParseUUIDPipe()) id: string) {
+    return this.tax.verify(user.id, id);
+  }
+}
+
+@Module({})
+export class TaxModule {
+  static forRoot(): DynamicModule {
+    return {
+      module: TaxModule,
+      controllers: [TaxController],
+      providers: [{ provide: NBP_FETCH, useValue: null }, { provide: TODAY, useValue: null }, TaxService],
+    };
+  }
+}
