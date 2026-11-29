@@ -1,0 +1,22 @@
+# Local development database only. The full self-hosted stack (api, worker, web) comes with #14.
+# Usage: docker compose -f compose.dev.yaml up -d
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: finoryt
+      POSTGRES_PASSWORD: finoryt-dev-only
+      POSTGRES_DB: finoryt
+    ports:
+      # Bound to localhost only.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - finoryt-dev-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finoryt -d finoryt"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  finoryt-dev-db:

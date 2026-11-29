@@ -1,0 +1,308 @@
+// Finoryt database schema (docs/architecture/data-model.md).
+// Money and quantities: numeric (never float). Every user-owned row carries userId.
+// Raw records are immutable; corrections create new classifications or adjustment events.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @unique
+  locale    String   @default("pl")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  taxYears     TaxYear[]
+  accounts     ExchangeAccount[]
+  events       LedgerEvent[]
+  snapshots    ReportSnapshot[]
+  auditLog     AuditLog[]
+  carryForward CarryForward[]
+}
+
+model TaxYear {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @db.Uuid
+  year      Int
+  ruleSetId String
+  status    TaxYearStatus @default(OPEN)
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, year])
+}
+
+enum TaxYearStatus {
+  OPEN
+  PREPARED
+  FILED_BY_USER
+}
+
+enum SourceKind {
+  OKX_EU
+  BYBIT_EU
+  MEXC
+  REVOLUT
+  ZEN
+  MANUAL
+}
+
+/// One account at a platform (e.g. the user's OKX EU account).
+model ExchangeAccount {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @db.Uuid
+  source    SourceKind
+  label     String
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credential Credential?
+  syncRuns   SyncRun[]
+  rawRecords RawRecord[]
+  events     LedgerEvent[]
+
+  @@index([userId])
+}
+
+/// Read-only API credential, envelope-encrypted (AES-256-GCM); the key never lives in the database (#16).
+model Credential {
+  id            String    @id @default(uuid()) @db.Uuid
+  accountId     String    @unique @db.Uuid
+  ciphertext    Bytes
+  iv            Bytes
+  authTag       Bytes
+  keyVersion    Int
+  /// Masked key for display only, e.g. "ab12…9f".
+  maskedKey     String
+  verifiedPerm  String?
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  lastUsedAt    DateTime? @db.Timestamptz(3)
+  revokedAt     DateTime? @db.Timestamptz(3)
+
+  account ExchangeAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+enum SyncStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  PARTIAL
+}
+
+/// One sync (API) or import (file) run.
+model SyncRun {
+  id             String     @id @default(uuid()) @db.Uuid
+  userId         String     @db.Uuid
+  accountId      String     @db.Uuid
+  origin         RawOrigin
+  adapterVersion String
+  status         SyncStatus @default(QUEUED)
+  periodFrom     DateTime?  @db.Timestamptz(3)
+  periodTo       DateTime?  @db.Timestamptz(3)
+  /// Counts per dataset, skipped reasons, warnings — no raw values.
+  stats          Json       @default("{}")
+  startedAt      DateTime   @default(now()) @db.Timestamptz(3)
+  finishedAt     DateTime?  @db.Timestamptz(3)
+
+  account    ExchangeAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  rawRecords RawRecord[]
+
+  @@index([userId, accountId])
+}
+
+enum RawOrigin {
+  API
+  FILE
+  MANUAL
+}
+
+/// Immutable source record. Unique per account by idempotency key (re-sync never duplicates).
+model RawRecord {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @db.Uuid
+  accountId      String    @db.Uuid
+  syncRunId      String    @db.Uuid
+  dataset        String
+  externalId     String?
+  idempotencyKey String
+  payload        Json
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+
+  account ExchangeAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  syncRun SyncRun         @relation(fields: [syncRunId], references: [id], onDelete: Restrict)
+
+  @@unique([accountId, idempotencyKey])
+  @@index([userId])
+}
+
+enum EventType {
+  TRADE
+  TRANSFER_IN
+  TRANSFER_OUT
+  FIAT_DEPOSIT
+  FIAT_WITHDRAWAL
+  CRYPTO_PAYMENT
+  REWARD
+  FEE
+  ADJUSTMENT
+  UNKNOWN
+}
+
+enum EventStatus {
+  ACTIVE
+  SUPERSEDED
+  DELETED
+}
+
+model LedgerEvent {
+  /// Deterministic id from the mapper ("<accountId>:<rawKey>") so re-mapping is idempotent.
+  id          String      @id
+  userId      String      @db.Uuid
+  accountId   String      @db.Uuid
+  type        EventType
+  channel     String?
+  occurredAt  DateTime    @db.Timestamptz(3)
+  /// Europe/Warsaw calendar date — decides the tax year and the NBP rate date.
+  localDate   DateTime    @db.Date
+  rawKeys     String[]
+  counterValueAmount   Decimal? @db.Decimal(38, 18)
+  counterValueCurrency String?
+  note        String?
+  status      EventStatus @default(ACTIVE)
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account         ExchangeAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  legs            EventLeg[]
+  classifications Classification[]
+
+  @@index([userId, localDate])
+}
+
+enum LegRole {
+  IN
+  OUT
+  FEE
+}
+
+model EventLeg {
+  id       String  @id @default(uuid()) @db.Uuid
+  eventId  String
+  position Int
+  role     LegRole
+  asset    String
+  quantity Decimal @db.Decimal(38, 18)
+
+  event LedgerEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, position])
+}
+
+enum ReviewStatus {
+  AUTO
+  NEEDS_REVIEW
+  MANUAL
+}
+
+/// Append-only: a new classification supersedes the previous one (history = audit trail).
+model Classification {
+  id           String       @id @default(uuid()) @db.Uuid
+  eventId      String
+  kind         String
+  reviewStatus ReviewStatus
+  ruleId       String
+  reasons      String[]
+  /// Tax lines as produced by the ledger (amount strings, currency).
+  lines        Json
+  decidedBy    String?
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+  supersededAt DateTime?    @db.Timestamptz(3)
+
+  event LedgerEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, supersededAt])
+}
+
+/// NBP table A mid rates (public data, shared by all users).
+model FxRate {
+  currency      String
+  effectiveDate DateTime @db.Date
+  tableNo       String
+  mid           Decimal  @db.Decimal(18, 8)
+  fetchedAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([currency, effectiveDate])
+}
+
+/// Days for which NBP was queried (including days without a table), so gaps are known, not guessed.
+model FxCoverage {
+  currency String
+  day      DateTime @db.Date
+
+  @@id([currency, day])
+}
+
+enum CarryForwardOrigin {
+  FINORYT_SNAPSHOT
+  MANUAL_FILED_RETURN
+}
+
+model CarryForward {
+  id         String             @id @default(uuid()) @db.Uuid
+  userId     String             @db.Uuid
+  fromYear   Int
+  amount     Decimal            @db.Decimal(20, 2)
+  origin     CarryForwardOrigin
+  snapshotId String?            @db.Uuid
+  evidence   String?
+  selected   Boolean            @default(false)
+  createdAt  DateTime           @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, fromYear])
+}
+
+/// Immutable calculation result; a recalculation creates a new snapshot.
+model ReportSnapshot {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid
+  taxYear       Int
+  ruleSetId     String?
+  engineVersion String
+  inputHash     String
+  /// Full tax-engine input (entries with applied rates) — makes the snapshot reproducible.
+  input         Json
+  result        Json
+  status        String
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  staleReason   String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, taxYear])
+}
+
+model AuditLog {
+  id       String   @id @default(uuid()) @db.Uuid
+  userId   String   @db.Uuid
+  actor    String
+  action   String
+  entity   String
+  entityId String
+  before   Json?
+  after    Json?
+  at       DateTime @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, at])
+}

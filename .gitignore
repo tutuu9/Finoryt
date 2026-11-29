@@ -19,6 +19,9 @@ samples-real/
 *.pem
 *.key
 
+# Generated Prisma client (run `pnpm generate`)
+packages/database/src/generated/
+
 # Node / build
 node_modules/
 dist/

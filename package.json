@@ -10,10 +10,15 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "tsc -b",
-    "typecheck": "tsc -b",
+    "generate": "pnpm --filter @finoryt/database run generate",
+    "build": "pnpm generate && tsc -b",
+    "typecheck": "pnpm generate && tsc -b",
     "test": "vitest run",
     "lint": "eslint .",
+    "db:up": "docker compose -f compose.dev.yaml up -d",
+    "db:migrate": "pnpm --filter @finoryt/database run migrate:deploy",
+    "dev:api": "node --env-file=.env apps/api/dist/main.js",
+    "dev:worker": "node --env-file=.env apps/api/dist/worker/main.js",
     "sync": "pnpm --filter @finoryt/integrations run sync"
   },
   "devDependencies": {

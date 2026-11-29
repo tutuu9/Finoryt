@@ -4,6 +4,8 @@
     { "path": "packages/shared" },
     { "path": "packages/tax-engine" },
     { "path": "packages/ledger" },
-    { "path": "packages/integrations" }
+    { "path": "packages/integrations" },
+    { "path": "packages/database" },
+    { "path": "apps/api" }
   ]
 }

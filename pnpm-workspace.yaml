@@ -1,3 +1,14 @@
 packages:
   - "packages/*"
   - "apps/*"
+# Install scripts are blocked by default; only explicitly reviewed packages may run them.
+allowBuilds:
+  # Prisma: downloads the schema/migration engine.
+  '@prisma/engines': true
+  prisma: true
+  # Telemetry pinger pulled in by swagger-ui-dist — never allowed (no telemetry, see SECURITY.md).
+  '@scarf/scarf': false
+  # Optional native builds / checks pulled in by testcontainers; not needed.
+  cpu-features: false
+  ssh2: false
+  protobufjs: false

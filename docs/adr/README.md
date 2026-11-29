@@ -10,7 +10,7 @@ Format: Context → Decision → Consequences. Status: Proposed / Accepted / Sup
 | [0004](0004-decimal-policy.md) | Decimal everywhere for money and quantities | Accepted |
 | [0005](0005-shared-raw-event-model.md) | One RawRecord → Event model for files and APIs | Accepted |
 | [0006](0006-rule-set-versioning.md) | Immutable, versioned tax rule sets | Accepted |
-| [0007](0007-jobs-on-postgres.md) | pg-boss on PostgreSQL instead of Redis/BullMQ for MVP | Proposed |
+| [0007](0007-jobs-on-postgres.md) | pg-boss on PostgreSQL instead of Redis/BullMQ for MVP | Accepted |
 | [0008](0008-auth.md) | Better Auth, self-hosted sessions | Proposed |
 | [0009](0009-license-mit.md) | MIT license | Accepted |
 | [0010](0010-api-first-exchanges.md) | API-first for exchanges, files for banks | Accepted |

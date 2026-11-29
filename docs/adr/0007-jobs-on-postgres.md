@@ -1,6 +1,6 @@
 # ADR-0007: pg-boss on PostgreSQL instead of Redis/BullMQ for MVP
 
-Status: Proposed (2026-11-29)
+Status: Accepted (2026-11-29) — implemented with pg-boss 12 (`apps/api/src/worker`), schema `pgboss` in the application database.
 
 ## Context
 
