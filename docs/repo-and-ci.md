@@ -19,12 +19,14 @@ finoryt/
 | Workflow | Trigger | Jobs |
 |---|---|---|
 | `docs-check` (exists) | push/PR | markdownlint, gitleaks, forbidden real-data file types |
-| `ci` (Core Foundation) | push/PR | install (pnpm, frozen lockfile) → lint → typecheck → unit → integration (Testcontainers) → build |
+| `ci` (Core Foundation) | push/PR | install (pnpm, frozen lockfile) → migration drift check → lint → typecheck → unit → integration (Testcontainers) → build |
 | `e2e` | PR to main, nightly | compose up → Playwright PL/EN |
 | `codeql` | weekly + PR | JS/TS analysis |
 | `release` | tag `v*` | build & push images to GHCR (`ghcr.io/tutuu9/finoryt-api`, `-web`), SBOM, GitHub Release from CHANGELOG |
 | Dependabot | weekly | npm, GitHub Actions, Docker |
 | License check | in `ci` | reject GPL/AGPL production deps (ADR-0009) |
+
+The migration drift check replays the checked-in migration history in a disposable PostgreSQL shadow database and fails if the resulting schema differs from `schema.prisma`.
 
 ## Conventions
 

@@ -11,6 +11,20 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: finoryt_ci
+          POSTGRES_PASSWORD: finoryt-ci-only
+          POSTGRES_DB: finoryt_shadow
+        ports:
+          - '5432'
+        options: >-
+          --health-cmd "pg_isready -U finoryt_ci -d finoryt_shadow"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -19,6 +33,13 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Check Prisma migration drift
+        env:
+          DATABASE_URL: postgresql://finoryt_ci:finoryt-ci-only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/postgres
+          SHADOW_DATABASE_URL: postgresql://finoryt_ci:finoryt-ci-only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/finoryt_shadow
+        run: >-
+          pnpm --filter @finoryt/database exec prisma migrate diff
+          --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
