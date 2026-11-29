@@ -103,6 +103,25 @@ describe('syncBybitEu', () => {
     expect(manifest.datasets['trade-1']?.files).toHaveLength(2);
   });
 
+  it('lets an explicit --from override the reported registration date', async () => {
+    const created: Record<string, string>[] = [];
+    const { fetch } = fakeFetch((call) => {
+      const body = JSON.parse(call.body ?? '{}') as Record<string, string>;
+      if (call.url.pathname === BYBIT_EU_TAX_PATHS.registerTime) return { body: { retCode: 0, retMsg: 'OK', result: { registerTime: String(Date.parse('2026-11-29T00:00:00Z') / 1000) } } };
+      if (call.url.pathname === BYBIT_EU_TAX_PATHS.create) { created.push(body); return { body: { retCode: 0, retMsg: 'OK', result: { queryId: 'q' } } }; }
+      return { body: { retCode: 0, retMsg: 'OK', result: { status: '-1' } } };
+    });
+    const output = new SyncOutput(mkdtempSync(join(tmpdir(), 'finoryt-')), 'bybit-eu', 'test');
+    await syncBybitEu({
+      client: new BybitEuClient({ credentials, fetch, sleep: noSleep }),
+      output, reports: ['TRADE/1', 'DEPOSIT&WITHDRAWAL/1'], fromMs: Date.parse('2026-10-01T00:00:00Z'),
+      now: () => Date.parse('2026-11-29T12:00:00Z'), sleep: noSleep, logger: silent,
+    });
+    expect(created[0]?.startTime).toBe(String(Date.parse('2026-10-01T00:00:00Z') / 1000));
+    // both report types are requested for the first window before polling
+    expect(created.slice(0, 2).map((c) => c.type)).toEqual(['TRADE', 'DEPOSIT&WITHDRAWAL']);
+  });
+
   it('records a warning instead of failing the whole run when a report fails', async () => {
     const { fetch } = fakeFetch((call) => {
       if (call.url.pathname === BYBIT_EU_TAX_PATHS.registerTime) return { body: { retCode: 0, retMsg: 'OK', result: { registerTime: '1767225600' } } };

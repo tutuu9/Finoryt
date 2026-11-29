@@ -89,11 +89,18 @@ export async function syncBybitEu(options: BybitSyncOptions): Promise<void> {
 
   const { registerTime } = await client.call<{ registerTime: string }>(BYBIT_EU_TAX_PATHS.registerTime, {});
   const registeredMs = Number(registerTime) * 1000;
-  const fromMs = startOfUtcDay(Math.max(options.fromMs ?? 0, Number.isFinite(registeredMs) ? registeredMs : 0));
+  const validRegistration = Number.isFinite(registeredMs) && registeredMs > 0;
+  // An explicit --from wins; otherwise start at the registration date reported by Bybit.
+  const fromMs = startOfUtcDay(options.fromMs ?? (validRegistration ? registeredMs : 0));
   const toMs = startOfUtcDay(now()) + DAY_MS; // endTime is exclusive and day-precise
-  logger.info(`Bybit EU: registered ${isoDate(registeredMs)}, syncing ${isoDate(fromMs)} → ${isoDate(toMs - DAY_MS)}`);
+  logger.info(`Bybit EU: registration date reported as ${validRegistration ? isoDate(registeredMs) : 'unknown'}; syncing ${isoDate(fromMs)} → ${isoDate(toMs - DAY_MS)}`);
+  if (validRegistration && options.fromMs === undefined && now() - registeredMs < 30 * DAY_MS) {
+    const message = `Bybit EU reports a registration date of ${isoDate(registeredMs)}. If your account is older, re-run with --from YYYY-MM-DD.`;
+    output.warn(message);
+    logger.warn(message);
+  }
 
-  for (const key of reports) {
+  const keys = reports.map((key) => {
     const [type, number] = key.split('/') as [string, string];
     const dataset = key.replace('&', 'AND').replace('/', '-').toLowerCase();
     output.declare(dataset, {
@@ -101,40 +108,78 @@ export async function syncBybitEu(options: BybitSyncOptions): Promise<void> {
       description: BYBIT_REPORTS[key],
       historyLimit: 'max 60 days per request; history depth not stated',
     });
+    return { key, type, number, dataset };
+  });
 
-    for (const window of windows(fromMs, toMs, MAX_WINDOW_DAYS)) {
-      const label = `${isoDate(window.start)}_${isoDate(window.end)}`;
+  const allWindows = windows(fromMs, toMs, MAX_WINDOW_DAYS);
+  for (const [index, window] of allWindows.entries()) {
+    const label = `${isoDate(window.start)}_${isoDate(window.end)}`;
+    logger.info(`Bybit EU: window ${index + 1}/${allWindows.length} (${label}) — requesting ${keys.length} report(s)`);
+    const fail = (key: string, error: unknown): void => {
+      const message = `${key} ${label}: ${(error as Error).message}`;
+      output.warn(message);
+      logger.warn(`Bybit EU: ${message}`);
+    };
+
+    // 1) request every report type for this window
+    const pending: { key: string; dataset: string; queryId: string }[] = [];
+    for (const k of keys) {
       try {
         const { queryId } = await client.call<{ queryId: string }>(BYBIT_EU_TAX_PATHS.create, {
-          type,
-          number,
+          type: k.type,
+          number: k.number,
           startTime: String(Math.floor(window.start / 1000)),
           endTime: String(Math.floor(window.end / 1000)),
         });
+        pending.push({ key: k.key, dataset: k.dataset, queryId });
+      } catch (error) {
+        fail(k.key, error);
+      }
+    }
 
-        const deadline = now() + maxWaitMs;
-        let status = '0';
-        while (status === '0' || status === '1') {
-          if (now() > deadline) throw new Error(`report still processing after ${Math.round(maxWaitMs / 60000)} min`);
-          await sleep(pollIntervalMs);
-          ({ status } = await client.call<{ status: string }>(BYBIT_EU_TAX_PATHS.status, { queryId }));
+    // 2) poll them together
+    const ready: typeof pending = [];
+    const deadline = now() + maxWaitMs;
+    let lastProgress = now();
+    while (pending.length > 0) {
+      if (now() > deadline) {
+        for (const p of pending.splice(0)) fail(p.key, new Error(`report still processing after ${Math.round(maxWaitMs / 60000)} min`));
+        break;
+      }
+      await sleep(pollIntervalMs);
+      for (const p of [...pending]) {
+        try {
+          const { status } = await client.call<{ status: string }>(BYBIT_EU_TAX_PATHS.status, { queryId: p.queryId });
+          if (status === '0' || status === '1') continue;
+          pending.splice(pending.indexOf(p), 1);
+          if (status === '2') ready.push(p);
+          else fail(p.key, new Error(`report status ${status === '-1' ? 'failed' : status === '3' ? 'expired' : status}`));
+        } catch (error) {
+          pending.splice(pending.indexOf(p), 1);
+          fail(p.key, error);
         }
-        if (status !== '2') throw new Error(`report status ${status === '-1' ? 'failed' : status === '3' ? 'expired' : status}`);
+      }
+      if (pending.length > 0 && now() - lastProgress >= 60_000) {
+        logger.info(`Bybit EU: waiting for ${pending.length} report(s) to be generated…`);
+        lastProgress = now();
+      }
+    }
 
-        const { url } = await client.call<{ url: string }>(BYBIT_EU_TAX_PATHS.url, { queryId });
+    // 3) download finished reports
+    for (const p of ready) {
+      try {
+        const { url } = await client.call<{ url: string }>(BYBIT_EU_TAX_PATHS.url, { queryId: p.queryId });
         const list = parseFileList(url);
         let saved = 0;
         for (const file of list.Files) {
           if (basename(file) === '_SUCCESS') continue;
           const { bytes } = await downloadBinary(`${list.Basepath}${file}`, isBybitDownloadHost, options.fetch);
-          output.writeFile(dataset, `${label}/${basename(file)}`, bytes);
+          output.writeFile(p.dataset, `${label}/${basename(file)}`, bytes);
           saved++;
         }
-        logger.info(`Bybit EU: ${key} ${label}: ${saved} file(s)`);
+        logger.info(`Bybit EU: ${p.key} ${label}: ${saved} file(s)`);
       } catch (error) {
-        const message = `${key} ${label}: ${(error as Error).message}`;
-        output.warn(message);
-        logger.warn(`Bybit EU: ${message}`);
+        fail(p.key, error);
       }
     }
   }

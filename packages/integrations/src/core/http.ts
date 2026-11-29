@@ -158,7 +158,9 @@ export class HttpClient {
       const text = await response.text();
       const retryableStatus = response.status === 429 || response.status >= 500;
       if (!response.ok && !retryableStatus) {
-        throw new HttpError(`HTTP ${response.status} for ${spec.method} ${spec.path}`, response.status, spec.path, snippet(text));
+        // Exchange error bodies carry only an error code and message — useful for diagnosis, no secrets.
+        const detail = text ? `: ${snippet(text)}` : '';
+        throw new HttpError(`HTTP ${response.status} for ${spec.method} ${spec.path}${detail}`, response.status, spec.path, snippet(text));
       }
 
       let parsed: unknown = undefined;
