@@ -15,7 +15,7 @@ Thanks for your interest! Finoryt is in the **Research & Architecture** stage; t
 2. Branch from `main`: `feat/…`, `fix/…`, `docs/…`, `chore/…`.
 3. Use [Conventional Commits](https://www.conventionalcommits.org/): `feat(tax-engine): add carry-forward of excess costs`.
 4. Add or update tests for behaviour you change; update the relevant doc/ADR.
-5. Run lint, typecheck, tests and build locally (commands will be listed here once code exists).
+5. Format changed code with `pnpm format <paths>` and verify formatting with `pnpm format:check <paths>`. Run `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` from the repository root. Docker is required for the PostgreSQL tests.
 6. Open a PR using the template. Describe what you verified and what you could not.
 
 ## Adding an exchange or bank adapter

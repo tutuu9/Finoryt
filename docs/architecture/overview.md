@@ -18,7 +18,7 @@
 | `apps/api` | NestJS REST, auth, ownership checks, OpenAPI, job enqueue | all |
 | `apps/web` | Next.js UI, next-intl | API client |
 
-Dependency rule: `tax-engine` and `ledger` import nothing from NestJS, Prisma, or Next.js.
+ESLint prevents `shared`, `ledger` and `tax-engine` from importing NestJS, Prisma or Next.js, including type imports, re-exports and the Prisma client exposed by `packages/database`. The rule runs as part of `pnpm lint` (ADR-0001).
 
 ## Data flow
 
