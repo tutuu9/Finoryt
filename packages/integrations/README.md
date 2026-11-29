@@ -29,6 +29,8 @@ node packages/integrations/dist/cli/main.js mexc     --env D:\Finoryt-private\.e
 
 Each run writes `<out>/<source>/*.jsonl`, `manifest.json` (counts, windows, warnings) and `structure.json` — field names and value shapes only (no amounts, ids, addresses or timestamps), safe to share for building synthetic fixtures.
 
+OKX mapping check: `node packages/integrations/dist/cli/main.js okx-preview --dir D:\Finoryt-private\sync\okx-eu` maps and classifies the downloaded data and writes `preview-summary.json` (counts only, safe to share).
+
 Bybit EU ORC files: `python -m pip install pyarrow`, then `python -I scripts/orc-to-jsonl.py D:\Finoryt-private\sync\bybit-eu` and `node packages/integrations/dist/cli/main.js summarize --dir D:\Finoryt-private\sync\bybit-eu`.
 
 ## Tests

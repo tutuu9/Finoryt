@@ -33,19 +33,27 @@ Checked 2026-11-29. Real export: **pending file verification**.
 - `GET /api/v5/account/config` → `perm` (e.g. `read_only` or `read_only,withdraw,trade`) — `finoryt-sync` aborts unless exactly `read_only`.
 - Signature: prehash `timestamp + METHOD + requestPath(incl. query) + body`, HMAC-SHA256, Base64; timestamp ISO-8601 UTC ms (±30 s; clock is aligned via `/api/v5/public/time`).
 
-## Mapping (draft)
+## API mapping (implemented: `packages/integrations/src/okx-eu/map.ts`, mapper 0.1.0)
 
-| Raw (trading history) | Event | Classification |
-|---|---|---|
-| Spot buy, quote = fiat | TRADE (fiat out, crypto in, fee) | acquisition cost |
-| Spot sell, quote = fiat | TRADE (crypto out, fiat in, fee) | revenue + disposal cost |
-| Spot, quote = crypto/stablecoin | TRADE crypto↔crypto | review (asset qualification) |
-| Convert (if present as Trade Type) | TRADE | as above |
-| Funding: deposit/withdraw crypto | TRANSFER candidate | non-taxable |
-| Funding: P2P | TRADE channel=P2P | acquisition / revenue |
-| Earn / rewards / futures | — | manual review |
+Status: **confirmed-docs** — built from documented fields; not yet verified on a real account (FIN-001, #1).
 
-Fee handling: `Fee` + `Fee Unit` per fill. If the fee unit is fiat → cost. If crypto → review (see tax rules §Fees). `Balance Change` is used to detect whether the fee is already netted.
+Each operation has exactly one source dataset; the same operation in other datasets is skipped (counted in `skipped`):
+
+| Operation | Source dataset | Event | Skipped elsewhere |
+|---|---|---|---|
+| Spot trade | `spot-fills` (subType 1 buy / 2 sell) | `TRADE/SPOT`: OUT = quote `fillSz × fillPx` (buy) or base `fillSz` (sell); IN = the other side, **gross**; `FEE` leg = `|fee|` in `feeCcy` when `fee` < 0 | `trading-bills` (reconciliation only) |
+| Fee rebate (`fee` > 0) | `spot-fills` | separate `REWARD/BONUS` → review | — |
+| Other fill subtypes (e.g. 236 easy convert, liquidation) | `spot-fills` | `UNKNOWN` → review | — |
+| Convert | `convert-history` (`state = fullyFilled`) | `TRADE/CONVERT` | funding bills 200/272/273 within ±5 s on the same pair |
+| Crypto deposit | `deposits` (state 1 or 2) | `TRANSFER_IN` | funding bill 1 |
+| Crypto withdrawal | `withdrawals` (state 2) | `TRANSFER_OUT` + `FEE` leg (`fee`, `feeCcy`) — assumes `amt` excludes the fee ⚠ verify | funding bills 2, 13, 221, 222 |
+| Buy/convert bills without convert record | `funding-bills` 200/272/273 paired by identical `ts` (one debit + one credit) | `TRADE/CONVERT`; unpaired → `UNKNOWN` | — |
+| Rewards: airdrops, staking/earn yield, referral, event rewards, gifts | `funding-bills` (credit) | `REWARD` → review | — |
+| P2P orders 116/117/118 | `funding-bills` | `UNKNOWN/P2P` → review (fiat side comes from bank evidence) | — |
+| Internal moves (trading↔funding, sub-accounts, earn subscription/redemption, collateral) | `funding-bills` | none | — |
+| Any other bill type | `funding-bills` | `UNKNOWN` → review | — |
+
+Rows with missing or non-string fields are reported in `issues`, never dropped. `finoryt-sync okx-preview --dir <out>/okx-eu` writes `mapped-events.jsonl` (private) and a counts-only `preview-summary.json`.
 
 ## Known gaps
 

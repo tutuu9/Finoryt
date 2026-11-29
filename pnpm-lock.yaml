@@ -27,7 +27,17 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4))
 
-  packages/integrations: {}
+  packages/integrations:
+    dependencies:
+      '@finoryt/ledger':
+        specifier: workspace:*
+        version: link:../ledger
+      '@finoryt/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@finoryt/tax-engine':
+        specifier: workspace:*
+        version: link:../tax-engine
 
   packages/ledger:
     dependencies:

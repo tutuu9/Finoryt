@@ -12,5 +12,10 @@
   "scripts": {
     "build": "tsc -b",
     "sync": "node dist/cli/main.js"
+  },
+  "dependencies": {
+    "@finoryt/ledger": "workspace:*",
+    "@finoryt/shared": "workspace:*",
+    "@finoryt/tax-engine": "workspace:*"
   }
 }

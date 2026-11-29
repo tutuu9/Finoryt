@@ -7,6 +7,7 @@
  *   finoryt-sync bybit-eu    --env <file> --out <dir> [--from YYYY-MM-DD] [--reports default|all|TRADE/1,...]
  *   finoryt-sync mexc        --env <file> --out <dir> [--from YYYY-MM-DD] [--symbols BTCUSDT,ETHUSDT]
  *   finoryt-sync summarize   --dir <dir>
+ *   finoryt-sync okx-preview --dir <out>/okx-eu   (map + classify downloaded OKX data, counts only)
  *
  * Credentials come from the env file: OKX_EU_API_KEY / _API_SECRET / _API_PASSPHRASE,
  * BYBIT_EU_API_KEY / _API_SECRET, MEXC_API_KEY / _API_SECRET. Values are never printed.
@@ -20,6 +21,7 @@ import { assertOutsideRepo, SyncOutput, writeStructureSummary } from '../core/ou
 import { parseUtcDate } from '../core/time.js';
 import { OkxEuClient } from '../okx-eu/client.js';
 import { OKX_ADAPTER_VERSION, okxArchive, syncOkxEu, type Quarter } from '../okx-eu/sync.js';
+import { previewOkx } from '../okx-eu/preview.js';
 import { BybitEuClient } from '../bybit-eu/client.js';
 import { BYBIT_ADAPTER_VERSION, BYBIT_REPORTS, DEFAULT_BYBIT_REPORTS, syncBybitEu, type BybitReportKey } from '../bybit-eu/sync.js';
 import { MexcClient } from '../mexc/client.js';
@@ -32,7 +34,7 @@ const logger: Logger = {
 
 function usage(): never {
   process.stderr.write(
-    'Usage: finoryt-sync <okx|okx-archive|bybit-eu|mexc|summarize> --env <file> --out <dir> [options]\n' +
+    'Usage: finoryt-sync <okx|okx-archive|bybit-eu|mexc|summarize|okx-preview> --env <file> --out <dir> [options]\n' +
       'See packages/integrations/README.md\n',
   );
   process.exit(2);
@@ -76,6 +78,12 @@ async function main(): Promise<void> {
   if (command === 'summarize') {
     if (!values.dir) usage();
     logger.info(`structure written to ${writeStructureSummary(resolve(values.dir))}`);
+    return;
+  }
+  if (command === 'okx-preview') {
+    if (!values.dir) usage();
+    const { summaryPath } = previewOkx(assertOutsideRepo(values.dir));
+    logger.info(`preview summary: ${summaryPath}  (counts only, safe to share)`);
     return;
   }
 
