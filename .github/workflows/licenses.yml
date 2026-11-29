@@ -1,0 +1,52 @@
+name: Dependency licenses
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  production-licenses:
+    name: Production dependency licenses
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Install production dependencies
+        run: pnpm install --prod --frozen-lockfile --ignore-scripts
+      - name: Reject GPL and AGPL licenses
+        shell: bash
+        run: |
+          pnpm licenses list --recursive --prod --json | node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+
+            const licenses = Object.entries(JSON.parse(readFileSync(0, "utf8")));
+            if (licenses.length === 0 || licenses.some(([, packages]) => !Array.isArray(packages))) {
+              throw new Error("pnpm did not report production dependency licenses.");
+            }
+
+            const copyleft = /\bA?GPL(?:v\d)?\b/i;
+            const rejected = licenses.filter(([license]) => copyleft.test(license));
+            if (rejected.length > 0) {
+              for (const [license, packages] of rejected) {
+                for (const { name, versions } of packages) {
+                  console.error(`${name} (${versions.join(", ")}) uses ${license}`);
+                }
+              }
+              console.error("GPL and AGPL production dependencies are forbidden (ADR-0009).");
+              process.exitCode = 1;
+            } else {
+              const count = licenses.reduce((total, [, packages]) => total + packages.length, 0);
+              console.log(`Checked ${count} production dependency entries.`);
+            }
+          '
