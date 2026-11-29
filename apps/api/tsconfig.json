@@ -8,6 +8,15 @@
     "emitDecoratorMetadata": true,
     "exactOptionalPropertyTypes": false
   },
-  "include": ["src"],
-  "references": [{ "path": "../../packages/database" }]
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../packages/database"
+    },
+    {
+      "path": "../../packages/integrations"
+    }
+  ]
 }

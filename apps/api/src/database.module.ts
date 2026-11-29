@@ -1,5 +1,6 @@
 import { Global, Inject, Injectable, Module, type DynamicModule, type OnModuleDestroy } from '@nestjs/common';
 import { createPrismaClient, type PrismaClient } from '@finoryt/database';
+import type { AppConfig } from './config.js';
 
 export const PRISMA = Symbol('PRISMA');
 export const APP_CONFIG = Symbol('APP_CONFIG');
@@ -18,14 +19,16 @@ class PrismaLifecycle implements OnModuleDestroy {
   }
 }
 
+/** Global: configuration and database access are available to every module. */
 @Global()
 @Module({})
 export class DatabaseModule {
-  static forRoot(databaseUrl: string): DynamicModule {
+  static forRoot(config: AppConfig): DynamicModule {
     return {
       module: DatabaseModule,
       providers: [
-        { provide: PRISMA, useFactory: () => createPrismaClient(databaseUrl) },
+        { provide: APP_CONFIG, useValue: config },
+        { provide: PRISMA, useFactory: () => createPrismaClient(config.databaseUrl) },
         {
           provide: DATABASE_PING,
           inject: [PRISMA],
@@ -37,7 +40,7 @@ export class DatabaseModule {
         },
         PrismaLifecycle,
       ],
-      exports: [PRISMA, DATABASE_PING],
+      exports: [APP_CONFIG, PRISMA, DATABASE_PING],
     };
   }
 }

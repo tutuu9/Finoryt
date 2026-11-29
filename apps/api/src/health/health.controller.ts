@@ -2,6 +2,7 @@ import { Controller, Get, Inject, ServiceUnavailableException } from '@nestjs/co
 import { ApiOkResponse, ApiOperation, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
 import { APP_CONFIG, DATABASE_PING, type DatabasePing } from '../database.module.js';
 import type { AppConfig } from '../config.js';
+import { Public } from '../auth/session.guard.js';
 
 export interface HealthResponse {
   status: 'ok';
@@ -17,6 +18,7 @@ export class HealthController {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
+  @Public()
   @Get()
   @ApiOperation({ summary: 'Liveness and database connectivity' })
   @ApiOkResponse({ description: 'API and database are reachable' })
