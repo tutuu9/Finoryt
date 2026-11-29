@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculatePit38Crypto, type TaxEntry } from '../src/poland/calculate.js';
-import { parseDecimal } from '../src/decimal.js';
-import { warsawLocalDate } from '../src/poland/warsaw-date.js';
+import { parseDecimal, warsawLocalDate } from '@finoryt/shared';
 
 const base = { taxYear: 2025 } as const;
 const eurEntry = (fx: TaxEntry['fx'], localDate = '2025-06-10'): TaxEntry => ({

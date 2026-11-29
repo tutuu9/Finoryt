@@ -10,8 +10,7 @@
  *
  * Pure and deterministic: same input → same output (including inputHash).
  */
-import { createHash } from 'node:crypto';
-import { Dec, formatPln, parseDecimal, toFullZloty, toGrosze } from '../decimal.js';
+import { canonicalJson, Dec, formatPln, parseDecimal, sha256Hex, toFullZloty, toGrosze } from '@finoryt/shared';
 import { FIELD_LABELS_PL, ruleSetById, ruleSetForYear, SEMANTIC_FIELDS, type RuleSet, type SemanticField } from './rulesets.js';
 
 export const ENGINE_VERSION = '0.1.0';
@@ -122,14 +121,6 @@ export interface CalculationResult {
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_RATE_GAP_DAYS = 14; // sanity bound: NBP never skips this many days
 
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.keys(value).sort().map((k) => [k, canonical((value as Record<string, unknown>)[k])]));
-  }
-  return value;
-}
-
 export function hashInput(input: CalculationInput, ruleSetId: string | null): string {
   const normalized = {
     ...input,
@@ -138,7 +129,7 @@ export function hashInput(input: CalculationInput, ruleSetId: string | null): st
     carryForward: [...(input.carryForward ?? [])].sort((a, b) => (a.id < b.id ? -1 : 1)),
     engineVersion: ENGINE_VERSION,
   };
-  return createHash('sha256').update(JSON.stringify(canonical(normalized))).digest('hex');
+  return sha256Hex(canonicalJson(normalized));
 }
 
 function daysBetween(earlier: string, later: string): number {

@@ -82,10 +82,23 @@ model AuditLog        { id String @id; userId String; actor String; action Strin
 
 Raw records are never modified. Manual edits create a new `Classification` (superseding the previous) or an `ADJUSTMENT` event with reason. Every change writes `AuditLog`. Deleting a document referenced by a snapshot marks the snapshot as "evidence removed" — its numbers stay reproducible because the snapshot stores the inputs it used.
 
-## Event types
+## Event types (implemented in `packages/ledger/src/types.ts`)
 
-`BUY, SELL, EXCHANGE (vc↔vc), TRANSFER_OUT, TRANSFER_IN, DEPOSIT_FIAT, WITHDRAWAL_FIAT, CRYPTO_PAYMENT, FEE, ADJUSTMENT, INCOME_OTHER, UNKNOWN` (+ `channel`: `SPOT, P2P, CARD, CONVERT, OTC, MANUAL`).
+`TRADE, TRANSFER_IN, TRANSFER_OUT, FIAT_DEPOSIT, FIAT_WITHDRAWAL, CRYPTO_PAYMENT, REWARD, FEE, ADJUSTMENT, UNKNOWN` (+ `channel`: `SPOT, CONVERT, P2P, CARD, OTC, EARN, AIRDROP, BONUS, NETWORK, MANUAL`).
 
-## Tax kinds
+Buy / sell / crypto↔crypto are not separate event types: a `TRADE` has one `OUT` leg, one `IN` leg and optional `FEE` legs, and the classification decides the meaning from the asset qualification (fiat, virtual currency, unknown). The `IN` leg of a sale is the **gross** proceeds; fees are separate legs (or, if the source reports net only, no fee leg — never both).
 
-`VC_ACQUISITION_COST, VC_DISPOSAL_REVENUE, VC_DISPOSAL_COST, NON_TAXABLE_VC_TO_VC, NON_TAXABLE_OWN_TRANSFER, NON_TAXABLE_FIAT_MOVEMENT, NON_DEDUCTIBLE, OUT_OF_SCOPE, NEEDS_REVIEW`.
+## Classification (implemented in `packages/ledger/src/classify.ts`)
+
+| Classification kind | When | Tax lines |
+|---|---|---|
+| `VC_BUY` | fiat → virtual currency | acquisition cost (+ fiat fee); crypto fee → review |
+| `VC_SELL` | virtual currency → fiat | revenue (gross) + disposal cost (fiat fee); crypto fee → review |
+| `VC_TO_VC` | both assets are virtual currencies | none (fees not deductible, S1) |
+| `VC_PAYMENT` | crypto spent, value received known | revenue = value received |
+| `OWN_TRANSFER`, `FIAT_MOVEMENT` | transfers, fiat deposits/withdrawals | none; fees not deducted by default |
+| `FIAT_EXCHANGE` | fiat ↔ fiat | none (out of scope) |
+| `MANUAL_ADJUSTMENT` | explicit lines with reason | as entered |
+| `NEEDS_REVIEW` | unknown asset (incl. stablecoins), rewards/earn/airdrops, standalone fees, malformed events | none until resolved |
+
+Asset qualification table: `packages/ledger/src/assets.ts` (versioned; stablecoins deliberately `UNKNOWN` until FIN-007 / advisor answer). Tax-engine line kinds: `VC_DISPOSAL_REVENUE, VC_ACQUISITION_COST, VC_DISPOSAL_COST, NEEDS_REVIEW`.

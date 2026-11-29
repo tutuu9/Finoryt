@@ -29,11 +29,26 @@ importers:
 
   packages/integrations: {}
 
-  packages/tax-engine:
+  packages/ledger:
+    dependencies:
+      '@finoryt/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@finoryt/tax-engine':
+        specifier: workspace:*
+        version: link:../tax-engine
+
+  packages/shared:
     dependencies:
       decimal.js:
         specifier: 10.6.0
         version: 10.6.0
+
+  packages/tax-engine:
+    dependencies:
+      '@finoryt/shared':
+        specifier: workspace:*
+        version: link:../shared
 
 packages:
 

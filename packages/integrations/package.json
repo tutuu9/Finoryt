@@ -10,8 +10,7 @@
     "finoryt-sync": "dist/cli/main.js"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -b",
     "sync": "node dist/cli/main.js"
   }
 }
