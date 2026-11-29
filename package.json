@@ -17,6 +17,7 @@
     "lint": "eslint .",
     "db:up": "docker compose -f compose.dev.yaml up -d",
     "db:migrate": "pnpm --filter @finoryt/database run migrate:deploy",
+    "credentials:rotate": "node --env-file-if-exists=.env apps/api/dist/cli/rotate-credentials.js",
     "dev:api": "node --env-file=.env apps/api/dist/main.js",
     "dev:worker": "node --env-file=.env apps/api/dist/worker/main.js",
     "sync": "pnpm --filter @finoryt/integrations run sync"
