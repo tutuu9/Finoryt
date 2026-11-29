@@ -5,7 +5,8 @@ import { parseCredentialKeys } from '../src/config.js';
 
 const k1 = randomBytes(32);
 const k2 = randomBytes(32);
-const creds = { apiKey: 'synthetic-api-key-123456', apiSecret: 'synthetic-secret-abcdef', passphrase: 'synthetic-pass' };
+// Random per run: no secret-looking literals in the repository.
+const creds = { apiKey: `test-${randomBytes(8).toString('hex')}`, apiSecret: `synthetic-secret-${randomBytes(8).toString('hex')}`, passphrase: 'p' };
 
 describe('CredentialCipher', () => {
   const cipher = new CredentialCipher(new Map([[1, k1]]));

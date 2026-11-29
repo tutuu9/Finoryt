@@ -1,0 +1,4 @@
+# Synthetic test values committed in 8f5c2ed (replaced by random runtime values in the next commit).
+# They were never real credentials. New findings must be fixed, not added here, unless verified synthetic.
+8f5c2edf7963f176a6506abe6d950ffdb7395178:apps/api/test/credential-cipher.test.ts:generic-api-key:8
+8f5c2edf7963f176a6506abe6d950ffdb7395178:apps/api/test/database.e2e.test.ts:generic-api-key:118

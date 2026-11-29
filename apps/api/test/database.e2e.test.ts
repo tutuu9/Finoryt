@@ -3,6 +3,7 @@
  * is available locally; mandatory in CI.
  */
 import 'reflect-metadata';
+import { randomBytes } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
@@ -115,7 +116,7 @@ describe.skipIf(!dockerAvailable)('PostgreSQL integration', { timeout: 180_000 }
     const created = await owner.post('/api/v1/accounts').set('Origin', TEST_ORIGIN).send({ source: 'OKX_EU', label: 'OKX main' }).expect(201);
     const id = created.body.id as string;
 
-    const secret = 'synthetic-okx-secret-0123456789';
+    const secret = `synthetic-${randomBytes(12).toString('hex')}`; // random per run, never a literal
     await owner.put(`/api/v1/accounts/${id}/credentials`).set('Origin', TEST_ORIGIN).send({ apiKey: 'trade-enabled-key-123', apiSecret: secret, passphrase: 'p' }).expect(422);
     const stored = await owner.put(`/api/v1/accounts/${id}/credentials`).set('Origin', TEST_ORIGIN).send({ apiKey: 'readonly-key-abcdef', apiSecret: secret, passphrase: 'synthetic-pass' }).expect(200);
     expect(stored.body.credential).toMatchObject({ maskedKey: 'read…ef', verification: 'read_only' });
