@@ -1,0 +1,39 @@
+# --- Private data: NEVER commit real statements, exports or keys ---
+private/
+samples-real/
+*.private.*
+# Real exports are usually CSV/XLSX/PDF/ORC. Only synthetic fixtures are allowed.
+*.csv
+*.xlsx
+*.xls
+*.pdf
+*.orc
+*.parquet
+!tests/fixtures/synthetic/**
+!docs/**/*.csv
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Node / build
+node_modules/
+dist/
+build/
+.next/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Claude / agents local settings
+.claude/settings.local.json

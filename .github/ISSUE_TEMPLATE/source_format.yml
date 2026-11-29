@@ -1,0 +1,27 @@
+name: Export format / source report
+description: Report a new or changed export format of an exchange or bank
+labels: ["type: integration", "status: triage"]
+body:
+  - type: markdown
+    attributes:
+      value: "Share **column headers and invented example values only**. Never upload a real export."
+  - type: dropdown
+    id: source
+    attributes:
+      label: Source
+      options: [Bybit EU, OKX EU, MEXC, Revolut Personal, ZEN.COM Personal, NBP, other]
+    validations:
+      required: true
+  - type: input
+    id: report
+    attributes:
+      label: Report / export name and how it was obtained (menu path)
+  - type: textarea
+    id: headers
+    attributes:
+      label: Column headers (exact) and file format
+      render: text
+  - type: input
+    id: date
+    attributes:
+      label: Date the export was generated
