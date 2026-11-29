@@ -13,3 +13,4 @@ Format: Context → Decision → Consequences. Status: Proposed / Accepted / Sup
 | [0007](0007-jobs-on-postgres.md) | pg-boss on PostgreSQL instead of Redis/BullMQ for MVP | Proposed |
 | [0008](0008-auth.md) | Better Auth, self-hosted sessions | Proposed |
 | [0009](0009-license-mit.md) | MIT license | Accepted |
+| [0010](0010-api-first-exchanges.md) | API-first for exchanges, files for banks | Accepted |

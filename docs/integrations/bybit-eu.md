@@ -41,6 +41,12 @@ Hosts: `https://api.bybit.eu`, `https://api.bytick.eu`; testnet `https://api-tes
 | …/7 | NFT deposit/withdraw | not described |
 | BONUS/1–2, AIRDROP/1 | Coupons, bonuses, airdrops | Coin, FinalAmount, CompletedTime (+ TransferType for airdrops) |
 
+### Other endpoints
+
+- `POST /fht/compliance/tax/v3/private/registertime` → `registerTime` (UNIX seconds) — used as the default sync start.
+- The EU docs site has only "Tax API V3" and "FinAPI Sandbox"; all `/eu-docs/v5/*` pages return 404 (checked 2026-11-29). Global v5 endpoints (`/v5/execution/list` etc.) are **not** documented for Bybit EU and are not used.
+- No server-time endpoint is documented; `finoryt-sync` aligns its clock from the `server_timestamp[...]` value in retCode 10002 errors.
+
 ## Mapping (draft)
 
 | Raw | Event | Default tax classification |

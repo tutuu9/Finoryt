@@ -26,7 +26,12 @@ Checked 2026-11-29. Real export: **pending file verification**.
 - Auth: `OK-ACCESS-KEY`, `OK-ACCESS-SIGN`, `OK-ACCESS-TIMESTAMP` (ISO-8601 UTC ms, ±30 s), `OK-ACCESS-PASSPHRASE`. Permission **Read** only.
 - `GET /api/v5/account/bills-archive` — last 3 months, 100/page, 5 req/2 s.
 - `POST|GET /api/v5/account/bills-history-archive` — since 2021-02-01 by year+quarter (excl. current quarter), apply 12 req/day, link valid 5.5 h.
-- Fills history, deposit/withdrawal history and convert history: **not verified**.
+- `GET /api/v5/trade/fills-history` — last 3 months, `instType` required, cursor `after`=billId, 100/page, 10 req/2 s. Fields: instId, tradeId, ordId, billId, subType, side, fillPx, fillSz, fee (negative = charge), feeCcy, ts, fillTime, execType, tradeQuoteCcy.
+- `GET /api/v5/asset/bills-history` — funding account bills **since 2021-02-01**, 1 req/s, `pagingType=2` (cursor by billId). Fields: billId, ccy, balChg, bal, type, notes, ts. Relevant types: 1 deposit, 2 withdrawal, 13 canceled withdrawal, 116/117 fiat (P2P) place/fulfill order, 130/131 transfers trading↔funding, 200 buy, 221 blockchain withdrawal fee, 272/273 convert buy/sell crypto/fiat, earn/staking/airdrop types (→ manual review).
+- `GET /api/v5/asset/deposit-history`, `GET /api/v5/asset/withdrawal-history` — cursor `after`=ts (exclusive), 100/page, 6 req/s; withdrawals include `fee` and `feeCcy`; depth not stated.
+- `GET /api/v5/asset/convert/history` — cursor by ts, 100/page; fields: tradeId, instId, side, fillPx, baseCcy, quoteCcy, fillBaseSz, fillQuoteSz, state, ts.
+- `GET /api/v5/account/config` → `perm` (e.g. `read_only` or `read_only,withdraw,trade`) — `finoryt-sync` aborts unless exactly `read_only`.
+- Signature: prehash `timestamp + METHOD + requestPath(incl. query) + body`, HMAC-SHA256, Base64; timestamp ISO-8601 UTC ms (±30 s; clock is aligned via `/api/v5/public/time`).
 
 ## Mapping (draft)
 

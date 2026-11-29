@@ -1,39 +1,39 @@
 # First adapter and end-to-end implementation order
 
-## Choice: **OKX EU — Trading history CSV** (provisional, confirm on the real file)
+Decision: [ADR-0010](adr/0010-api-first-exchanges.md) — exchanges via read-only API first; banks and file formats later.
 
-| Criterion | OKX EU trading history | Bybit EU | MEXC |
+## Choice: **OKX EU via API**
+
+| Criterion | OKX EU API | Bybit EU Tax API | MEXC API |
 |---|---|---|---|
-| Official column list | yes (help article) | Tax API fields yes; UI export no | no for Spot |
-| File format | CSV (documented) | UI: unknown; API: ORC | Excel/PDF (Futures), Spot unknown |
-| History depth | from 2021 | 60-day API windows; UI ~12 months (unconfirmed) | from 2024-10-01 only |
-| Fees | Fee + Fee Unit per fill | TradingFee + FeeToken | unknown |
-| Timezone | selectable in export | UTC ms | not stated |
-| User has a real file | yes | yes | no |
+| History depth | funding bills since 2021-02-01; fills 3 months + quarterly archives since 2021 | 60-day report windows; depth not stated | trades: last month only |
+| Trades with fees | fills: `fillSz`, `fillPx`, `fee`, `feeCcy` | Spot trade report: ExecValue, TradingFee, FeeToken | `commission`, `commissionAsset` |
+| Convert | `asset/convert/history` + bill types 272/273 | **not available** | dust conversion only |
+| Read-only verification | `account/config → perm` (enforced) | not possible | not possible |
+| Format | JSON | ORC files (needs conversion) | JSON |
 
-Fallback: if the real OKX file deviates strongly or lacks fill-level data, start with **Bybit EU** UI export (once its columns are verified) — the Tax API ORC route is deferred because of the missing JS ORC reader.
+## Status of integrations (2026-11-29)
+
+`packages/integrations` contains the clients and `finoryt-sync` CLI (raw download only). Tests run on faked HTTP. **Not yet run against real accounts** — waiting for read-only keys.
 
 ## Implementation order for the first end-to-end scenario
 
-1. `shared`: Decimal/Money types, Europe/Warsaw date utils.
-2. `tax-engine/poland`: pure annual calculation + rule sets `PL-2025-v1`, `PL-2026-v1` + all reference tests (no DB).
-3. `integrations/nbp`: rate selection + client + cache interface (unit tests with recorded synthetic responses).
-4. `ledger`: event model, classification rules for BUY/SELL/EXCHANGE/TRANSFER/DEPOSIT, idempotency keys.
-5. `importers` + `integrations/okx-eu`: parse synthetic fixture → raw records → events; import report.
-6. `database` + `apps/api`: schema, import endpoint, events, review, calculate, snapshot, CSV export.
-7. `apps/web`: tax year overview, import, events, review, PIT-38 summary (PL/EN).
-8. Docker Compose + Playwright E2E of the scenario.
+1. ✅ `integrations`: OKX EU, Bybit EU, MEXC read-only clients + CLI.
+2. Run the CLI on real accounts (by the maintainer) → share `structure.json` → synthetic fixtures + field mapping per dataset.
+3. `shared`: Decimal/Money types, Europe/Warsaw date utils.
+4. `tax-engine/poland`: annual calculation + rule sets + reference tests.
+5. `integrations/nbp`: rate selection + cache.
+6. `ledger`: OKX raw records → events (fills, convert, deposits, withdrawals, funding bills), idempotency by `billId` / `tradeId` / `depId` / `wdId`.
+7. `database` + `apps/api`: encrypted credential storage, sync jobs, events, review, calculate, snapshot, CSV export.
+8. `apps/web` + Docker Compose + Playwright E2E.
 
 ## Data needed before a step can be verified
 
 | Step | Required | Have it? |
 |---|---|---|
-| OKX adapter | Real trading-history export header + sample of row types (buy, sell, fee in crypto, convert if present), date format, chosen timezone | user to provide (structure only) |
-| OKX funding/deposits | Funding history export structure | user to provide |
-| Bybit EU adapter | UI Data Export structure for EU account; which report types appear | user to provide |
-| Revolut matching | Excel statement columns; how exchange transfers are labeled | user to provide |
-| ZEN matching | CSV columns, delimiter, decimal separator, fee rows | user to provide |
-| MEXC adapter | Any Spot/Funding export | not available |
-| 2026 field numbers | PIT-38 form for 2026 published by MF | expected ~Dec 2026 |
-| Fee in crypto, stablecoins, card payments | Advisor answers ([tax/advisor-questions.md](tax/advisor-questions.md)) | open |
-| Carry-forward | User's filed 2025 PIT-38 poz. 40 value | user to provide (never committed) |
+| OKX mapping | `structure.json` from a real sync; one archive quarter to see the compressed CSV format | pending (keys) |
+| Bybit EU mapping | `structure.json` after ORC conversion; confirmation which report types return data | pending (keys) |
+| MEXC mapping | `structure.json` | pending (keys) |
+| 2026 field numbers | PIT-38 form for 2026 | expected ~Dec 2026 |
+| Fees in crypto, stablecoins | Advisor answers | open |
+| Carry-forward | Filed 2025 PIT-38 poz. 40 value | user (never committed) |

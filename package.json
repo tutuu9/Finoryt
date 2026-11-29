@@ -1,0 +1,27 @@
+{
+  "name": "finoryt",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Self-hosted assistant for the crypto part of the Polish PIT-38",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@11.1.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "pnpm -r run build",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "sync": "pnpm --filter @finoryt/integrations run sync"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.4",
+    "eslint": "10.16.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}
