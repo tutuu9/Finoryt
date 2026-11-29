@@ -41,7 +41,7 @@ Each operation has exactly one source dataset; the same operation in other datas
 
 | Operation | Source dataset | Event | Skipped elsewhere |
 |---|---|---|---|
-| Spot trade | `spot-fills` (subType 1 buy / 2 sell) | `TRADE/SPOT`: OUT = quote `fillSz × fillPx` (buy) or base `fillSz` (sell); IN = the other side, **gross**; `FEE` leg = `|fee|` in `feeCcy` when `fee` < 0 | `trading-bills` (reconciliation only) |
+| Spot trade | `spot-fills` (subType 1 buy / 2 sell) | `TRADE/SPOT`: OUT = quote `fillSz × fillPx` (buy) or base `fillSz` (sell); IN = the other side, **gross**; `FEE` leg = absolute value of `fee` in `feeCcy` when `fee` < 0 | `trading-bills` (reconciliation only) |
 | Fee rebate (`fee` > 0) | `spot-fills` | separate `REWARD/BONUS` → review | — |
 | Other fill subtypes (e.g. 236 easy convert, liquidation) | `spot-fills` | `UNKNOWN` → review | — |
 | Convert | `convert-history` (`state = fullyFilled`) | `TRADE/CONVERT` | funding bills 200/272/273 within ±5 s on the same pair |
