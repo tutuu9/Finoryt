@@ -1,0 +1,41 @@
+# Scope
+
+## Product boundary
+
+Finoryt prepares the **virtual-currency part of PIT-38** (część E and F, art. 30b ust. 1a ustawy o PIT) for an individual Polish tax resident. It covers: importing operations, FX rates, reconciliation with bank payments, supporting documents, calculation, report and tax reminders. The user files the return themselves via Twój e-PIT / e-Deklaracje.
+
+### In scope (MVP)
+
+- Tax-year workspace (2026 primary; 2025 as reference year).
+- File import for Bybit EU, OKX EU, MEXC; Revolut Personal and ZEN.COM Personal statements as payment evidence.
+- Manual entry for gaps (external sale, crypto payment, P2P with evidence).
+- Review queue for ambiguous operations; manual reclassification with reason and audit history.
+- NBP table A mid rates, cached, with the exact table used stored per conversion.
+- Tax engine (`packages/tax-engine/poland`) — deterministic, versioned rules.
+- PIT-38 summary screen (Polish field names), downloadable summary + detailed CSV.
+- Carry-forward of excess costs (poz. 40 → next year's poz. 38): from a previous Finoryt calculation or manual entry.
+- Tax calendar with in-app reminders (filing window, payment deadline, "download statements", "review gaps").
+- PL/EN UI, light/dark/system theme.
+- Self-hosting with `docker compose up -d`.
+
+### Post-MVP
+
+Read-only API sync (per source, after coverage is confirmed), PDF/XLSX export, ICS export, Telegram reminders, PWA, additional sources and tax years.
+
+### Out of scope
+
+XTB, stocks, ETFs, dividends, PIT-8C; budgets, subscriptions, card spending, net-worth analytics; business crypto activity (PIT-B); filing on the user's behalf; any write operation on exchanges/banks; storing seed phrases or private keys.
+
+## First end-to-end scenario (acceptance criteria)
+
+"One official export of one exchange → operations → review → calculation → PIT-38 summary" is accepted when:
+
+1. A user creates tax year 2026 and uploads one supported export file of the first adapter (see [first-adapter.md](first-adapter.md)) containing synthetic buys, sells, fees and a deposit.
+2. The import report shows: rows parsed, rows imported, duplicates skipped, rows rejected with reason and line number. Re-uploading the same file imports 0 new rows.
+3. Each imported row produces a normalized event linked to its raw record; fiat legs get an NBP rate from the last business day before the event date, with table number stored.
+4. Deposits/transfers are **not** classified as acquisition or revenue; they appear as "needs review" only if ambiguous.
+5. The user can reclassify one event with a reason; the change is visible in the event history and the calculation updates.
+6. The tax engine outputs poz. 36–45 (with 2025 mapping, and a 2026 *provisional* mapping), each amount drillable to contributing events.
+7. If any event is unreviewed or a rate is missing, the summary is marked **preliminary** with the list of blockers.
+8. The user downloads the summary and a detail CSV; totals in the CSV reconcile to the summary; CSV cells are formula-escaped.
+9. All of the above runs in Docker Compose on a clean machine, UI in PL and EN.
