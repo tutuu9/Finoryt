@@ -2,7 +2,7 @@
 
 **Your money. Your data. Your control.**
 
-Finoryt is an open-source, self-hosted assistant for preparing the **virtual currency (crypto) part of the Polish PIT-38 tax return**. You import official statements from exchanges and banks, reconcile operations, fill gaps manually, and get the PIT-38 amounts for the selected tax year — ready to be typed into [Twój e-PIT](https://www.podatki.gov.pl/twoj-e-pit/) by you.
+Finoryt is an open-source, self-hosted assistant for preparing the **virtual currency (crypto) part of the Polish PIT-38 tax return**, used primarily from **Telegram** (chat bot + Mini App, see [ADR-0011](docs/adr/0011-telegram-primary-interface.md)). You import official statements from exchanges and banks, reconcile operations, fill gaps manually, and get the PIT-38 amounts for the selected tax year — ready to be typed into [Twój e-PIT](https://www.podatki.gov.pl/twoj-e-pit/) by you.
 
 > **Status: Research & Architecture.** There is no application code yet. This repository currently contains the specification that the implementation will follow. See [docs/README.md](docs/README.md).
 >

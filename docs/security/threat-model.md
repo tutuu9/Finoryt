@@ -24,4 +24,9 @@ Browser ↔ reverse proxy (TLS) ↔ API/worker ↔ PostgreSQL / file volume; wor
 | Privacy | Real data in public repo/demo/AI tools | `.gitignore`, CI forbidden-file check, gitleaks, synthetic fixtures only, policy in AGENTS.md |
 | Backups | Unencrypted backup copies | Documented encrypted `pg_dump` + volume backup; restore test |
 | Deletion | Deleting a document breaks a report's reproducibility | Snapshot stores inputs; UI warns which snapshots reference the document |
+| Telegram chat | Amounts stored on Telegram servers (bot chats are not end-to-end encrypted) | Amounts hidden in chat by default (user opt-in); details only in the Mini App; exports not sent as chat files by default |
+| Telegram access | Anyone can message the bot | Only Telegram accounts linked via a single-use 10-minute code; others get a neutral reply; linking and unlinking audited |
+| Mini App auth | Forged `initData` / replay | Server-side HMAC validation (`WebAppData` key derivation, constant-time compare), `auth_date` ≤ 1 h, never trust `initDataUnsafe`; then a normal session cookie |
+| Secrets via chat | User pastes API keys into the chat | Bot never asks for keys; if a message looks like a key it is deleted when possible and the user is told to rotate it; keys only via the Mini App form |
+| Bot token | Token leak allows impersonating the bot | Env only, never logged or stored in DB; rotation documented (BotFather /revoke) |
 | Supply chain | Malicious dependency | Lockfile, Dependabot/Renovate, `pnpm audit` in CI, minimal deps, pinned GitHub Actions |

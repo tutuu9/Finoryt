@@ -14,3 +14,4 @@ Format: Context → Decision → Consequences. Status: Proposed / Accepted / Sup
 | [0008](0008-auth.md) | Better Auth, self-hosted sessions | Accepted |
 | [0009](0009-license-mit.md) | MIT license | Accepted |
 | [0010](0010-api-first-exchanges.md) | API-first for exchanges, files for banks | Accepted |
+| [0011](0011-telegram-primary-interface.md) | Telegram bot + Mini App as the primary interface | Accepted |

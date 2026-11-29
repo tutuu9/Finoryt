@@ -6,6 +6,7 @@ Finoryt prepares the **virtual-currency part of PIT-38** (część E and F, art.
 
 ### In scope (MVP)
 
+- **Primary interface: Telegram** — chat bot (summary, sync, review count, reminders, settings) + Telegram Mini App (the web app inside Telegram) for tables, review, keys and exports ([ADR-0011](adr/0011-telegram-primary-interface.md)). The web app also works in a normal browser.
 - Tax-year workspace (2026 primary; 2025 as reference year).
 - File import for Bybit EU, OKX EU, MEXC; Revolut Personal and ZEN.COM Personal statements as payment evidence.
 - Manual entry for gaps (external sale, crypto payment, P2P with evidence).
@@ -20,7 +21,7 @@ Finoryt prepares the **virtual-currency part of PIT-38** (część E and F, art.
 
 ### Post-MVP
 
-Read-only API sync (per source, after coverage is confirmed), PDF/XLSX export, ICS export, Telegram reminders, PWA, additional sources and tax years.
+Read-only API sync for more sources, PDF/XLSX export, ICS export, PWA, additional sources and tax years. Portfolio market value and capital analytics stay out of scope (decided 2026-11-29).
 
 ### Out of scope
 
