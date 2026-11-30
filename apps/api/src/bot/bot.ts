@@ -4,6 +4,8 @@
  */
 import { Bot, type Context, type BotConfig } from 'grammy';
 import type { TelegramLinkService } from '../telegram/link.service.js';
+import { mainKeyboard, renderAccounts, renderSettings, renderSummary, t } from './menu.js';
+import type { BotServices } from './services.js';
 
 export const NEUTRAL_REPLY = 'This is a private Finoryt instance. / To prywatna instancja Finoryt.';
 export const LINKED_REPLY = '✅ Telegram linked to your Finoryt account. / Konto Telegram połączone z Finoryt.';
@@ -34,6 +36,9 @@ class RateLimiter {
 
 export interface BotDeps {
   links: Pick<TelegramLinkService, 'consume' | 'userFor' | 'unlinkTelegram'>;
+  services: BotServices;
+  /** Tax years with a rule set (choice in Settings). */
+  years?: number[];
   now?: () => number;
 }
 
@@ -57,10 +62,58 @@ export function createBot(token: string, deps: BotDeps, config?: BotConfig<Finor
     await ctx.reply(result.status === 'linked' ? LINKED_REPLY : INVALID_CODE_REPLY);
   };
 
+  const years = deps.years ?? [2025, 2026];
+  const tgId = (ctx: FinorytContext): bigint => BigInt(ctx.from!.id);
+
+  const summaryView = async (ctx: FinorytContext) => {
+    const prefs = await deps.services.prefs(tgId(ctx));
+    const [snapshot, review] = await Promise.all([deps.services.summary(ctx.finorytUserId!, prefs.taxYear), deps.services.reviewCount(ctx.finorytUserId!, prefs.taxYear)]);
+    return { text: renderSummary(prefs, snapshot, review), keyboard: mainKeyboard(prefs.locale) };
+  };
+
+  /** Replace the menu message in place when coming from a button, otherwise send a new one. */
+  const show = async (ctx: FinorytContext, view: { text: string; keyboard: ReturnType<typeof mainKeyboard> }) => {
+    if (ctx.callbackQuery?.message) {
+      await ctx.editMessageText(view.text, { reply_markup: view.keyboard }).catch(() => undefined); // "not modified" is fine
+    } else {
+      await ctx.reply(view.text, { reply_markup: view.keyboard });
+    }
+  };
+
   bot.command('start', async (ctx) => {
     const code = ctx.match?.trim();
     if (code) return link(ctx, code);
-    await ctx.reply(ctx.finorytUserId ? '👋 Finoryt — PIT-38. Menu: coming soon.' : NEUTRAL_REPLY);
+    if (!ctx.finorytUserId) return void (await ctx.reply(NEUTRAL_REPLY));
+    await show(ctx, await summaryView(ctx));
+  });
+
+  bot.on('callback_query:data', async (ctx) => {
+    if (!ctx.finorytUserId) return void (await ctx.answerCallbackQuery());
+    const data = ctx.callbackQuery.data;
+    const prefs = await deps.services.prefs(tgId(ctx));
+    const l = prefs.locale;
+    if (data === 'pit') {
+      await show(ctx, await summaryView(ctx));
+    } else if (data === 'calc') {
+      const result = await deps.services.recalculate(ctx.finorytUserId, prefs.taxYear);
+      if ('error' in result) await ctx.answerCallbackQuery({ text: `${t('error', l)}: ${result.error}` });
+      await show(ctx, await summaryView(ctx));
+    } else if (data === 'acc') {
+      await show(ctx, renderAccounts(await deps.services.accounts(ctx.finorytUserId), l));
+    } else if (data.startsWith('sync:')) {
+      const result = await deps.services.sync(ctx.finorytUserId, data.slice(5));
+      await ctx.answerCallbackQuery({ text: 'error' in result ? `${t('error', l)}: ${result.error}` : t('syncQueued', l) });
+      await show(ctx, renderAccounts(await deps.services.accounts(ctx.finorytUserId), l));
+    } else if (data === 'set') {
+      await show(ctx, renderSettings(prefs, years));
+    } else if (data.startsWith('set:')) {
+      const [, key, value] = data.split(':');
+      const patch =
+        key === 'amounts' ? { showAmounts: value === '1' } : key === 'lang' && (value === 'pl' || value === 'en') ? { locale: value } : key === 'year' && years.includes(Number(value)) ? { taxYear: Number(value) } : null;
+      const next = patch ? await deps.services.updatePrefs(tgId(ctx), patch as never) : prefs;
+      await show(ctx, renderSettings(next, years));
+    }
+    await ctx.answerCallbackQuery().catch(() => undefined);
   });
 
   bot.command('link', async (ctx) => {

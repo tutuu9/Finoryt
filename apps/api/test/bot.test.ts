@@ -5,6 +5,8 @@ import { randomBytes } from 'node:crypto';
 /** Random key-shaped string per run (no secret-looking literals in the repo). */
 const fakeKey = (): string => `k1${randomBytes(18).toString('hex')}`;
 import type { Update } from 'grammy/types';
+import { formatPln } from '../src/bot/menu.js';
+import type { SnapshotView } from '../src/tax/calculation.service.js';
 import { createBot, INVALID_CODE_REPLY, KEY_WARNING, LINKED_REPLY, looksLikeSecret, NEUTRAL_REPLY, type BotDeps } from '../src/bot/bot.js';
 
 const BOT_INFO = { id: 1, is_bot: true as const, first_name: 'Finoryt', username: 'finoryt_test_bot', can_join_groups: false, can_read_all_group_messages: false, supports_inline_queries: false, can_connect_to_business: false, has_main_web_app: false };
@@ -21,6 +23,7 @@ function harness(linkedIds: Set<number>, validCode = 'valid-code-0123456789') {
       userFor: async (tg) => (linkedIds.has(Number(tg)) ? 'u-1' : null),
       unlinkTelegram: async (tg) => linkedIds.delete(Number(tg)),
     },
+    services: fakeServices(),
   };
   const bot = createBot('123456:TEST-TOKEN-synthetic-not-real-0000', deps, { botInfo: BOT_INFO });
   bot.api.config.use(async (_prev, method, payload) => {
@@ -36,9 +39,89 @@ function harness(linkedIds: Set<number>, validCode = 'valid-code-0123456789') {
     } as Update;
     return bot.handleUpdate(update);
   };
+  const press = (fromId: number, data: string) =>
+    bot.handleUpdate({
+      update_id: ++updateId,
+      callback_query: { id: String(updateId), chat_instance: 'c', data, from: { id: fromId, is_bot: false, first_name: 'U' }, message: { message_id: 1, date: 0, chat: { id: fromId, type: 'private', first_name: 'U' }, text: 'menu' } },
+    } as Update);
   const replies = () => calls.filter((c) => c.method === 'sendMessage').map((c) => c.payload.text);
-  return { send, calls, replies };
+  const lastText = () => calls.filter((c) => c.method === 'sendMessage' || c.method === 'editMessageText').at(-1)?.payload.text as string;
+  return { send, press, calls, replies, lastText, services: deps.services as ReturnType<typeof fakeServices> };
 }
+
+/** In-memory services with a synthetic 2026 snapshot. */
+function fakeServices() {
+  const state = { prefs: { showAmounts: false, locale: 'pl' as 'pl' | 'en', taxYear: 2026 }, recalcs: 0, synced: [] as string[] };
+  const snapshot: SnapshotView = {
+    id: 's-1', taxYear: 2026, status: 'PRELIMINARY', ruleSetId: 'PL-2026-v1', engineVersion: '0.1.0', inputHash: 'h', createdAt: '2026-11-30T10:00:00.000Z', stale: false, warnings: [],
+    result: {
+      fields: { revenue: '4850.00', costsYear: '4200.00', costsPrior: '0.00', income: '650.00', excessCosts: '0.00', taxBase: '650', rate: '0.19', tax: '123.50', foreignTax: '0.00', taxDue: '124' },
+      fieldNumbers: { revenue: null, costsYear: null, costsPrior: null, income: null, excessCosts: null, taxBase: null, rate: null, tax: null, foreignTax: null, taxDue: null },
+      labelsPl: { revenue: 'Przychód', costsYear: 'Koszty uzyskania przychodów', costsPrior: 'Koszty z lat ubiegłych', income: 'Dochód', excessCosts: 'Koszty niepotrącone', taxBase: 'Podstawa', rate: 'Stawka', tax: 'Podatek', foreignTax: 'Podatek za granicą', taxDue: 'Podatek należny' },
+    } as never,
+  };
+  return {
+    state,
+    prefs: async () => ({ ...state.prefs }),
+    updatePrefs: async (_tg: bigint, patch: Partial<typeof state.prefs>) => Object.assign(state.prefs, patch),
+    summary: async () => snapshot,
+    recalculate: async () => (state.recalcs++, snapshot),
+    reviewCount: async () => 3,
+    accounts: async () => [{ id: 'a-1', label: 'OKX', source: 'OKX_EU', hasCredential: true, lastRun: { status: 'SUCCEEDED', finishedAt: '2026-11-30T09:00:00.000Z', errorCode: null } }],
+    sync: async (_u: string, id: string) => (state.synced.push(id), { ok: true as const }),
+  };
+}
+
+describe('bot menu', () => {
+  it('shows the PIT-38 summary with amounts hidden by default', async () => {
+    const h = harness(new Set([42]));
+    await h.send(42, '/start');
+    const text = h.lastText();
+    expect(text).toContain('PIT-38');
+    expect(text).toContain('Przychód: •••');
+    expect(text).toContain('Do sprawdzenia: 3');
+    expect(text).not.toMatch(/4\s?850|650|123/);
+  });
+
+  it('settings: show amounts (Polish formatting), switch language and year', async () => {
+    const h = harness(new Set([42]));
+    await h.press(42, 'set:amounts:1');
+    await h.press(42, 'pit');
+    expect(h.lastText()).toContain('Przychód: 4 850,00 zł');
+    expect(h.lastText()).toContain('Podatek należny: 124 zł');
+    await h.press(42, 'set:lang:en');
+    await h.press(42, 'set:year:2025');
+    await h.press(42, 'set:year:1999'); // ignored
+    expect(h.services.state.prefs).toEqual({ showAmounts: true, locale: 'en', taxYear: 2025 });
+    await h.press(42, 'pit');
+    expect(h.lastText()).toContain('To review: 3');
+  });
+
+  it('recalculate and sync from buttons', async () => {
+    const h = harness(new Set([42]));
+    await h.press(42, 'calc');
+    expect(h.services.state.recalcs).toBe(1);
+    await h.press(42, 'acc');
+    expect(h.lastText()).toContain('OKX (OKX_EU)');
+    await h.press(42, 'sync:a-1');
+    expect(h.services.state.synced).toEqual(['a-1']);
+  });
+
+  it('buttons do nothing for unlinked users', async () => {
+    const h = harness(new Set());
+    await h.press(42, 'calc');
+    expect(h.services.state.recalcs).toBe(0);
+    expect(h.calls.map((c) => c.method)).toEqual(['answerCallbackQuery']);
+  });
+});
+
+describe('formatPln', () => {
+  it('formats without floats', () => {
+    expect(formatPln('1234567.5', 'pl')).toBe('1 234 567,50 zł');
+    expect(formatPln('1234567.5', 'en')).toBe('1,234,567.50 zł');
+    expect(formatPln('124', 'pl')).toBe('124 zł');
+  });
+});
 
 describe('Telegram bot', () => {
   it('unlinked users only get a neutral reply', async () => {
