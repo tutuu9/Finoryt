@@ -1,4 +1,6 @@
-import { Controller, Get, HttpCode, Inject, Injectable, Module, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Post, UnprocessableEntityException, type DynamicModule } from '@nestjs/common';
+import { BadRequestException, Controller, Get, HttpCode, Inject, Injectable, Module, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Post, Query, Res, UnprocessableEntityException, type DynamicModule } from '@nestjs/common';
+import type { Response } from 'express';
+import { buildExport } from './export.js';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { PrismaClient } from '@finoryt/database';
 import type { FetchLike } from '@finoryt/integrations';
@@ -20,7 +22,7 @@ function year(value: number): number {
 export class TaxService {
   private readonly calc: CalculationService;
   constructor(
-    @Inject(PRISMA) prisma: PrismaClient,
+    @Inject(PRISMA) readonly prisma: PrismaClient,
     @Inject(NBP_FETCH) nbpFetch: FetchLike | null,
     @Inject(TODAY) today: (() => string) | null,
   ) {
@@ -88,6 +90,18 @@ export class TaxController {
   @Get('snapshots/:id')
   snapshot(@CurrentUser() user: SessionUser, @Param('id', new ParseUUIDPipe()) id: string): Promise<SnapshotView> {
     return this.tax.get(user.id, id);
+  }
+
+  @Get('snapshots/:id/export')
+  @ApiOperation({ summary: 'CSV export of a snapshot: kind=summary (fields, blockers) or kind=detail (entries with NBP rates)' })
+  async export(@CurrentUser() user: SessionUser, @Param('id', new ParseUUIDPipe()) id: string, @Query('kind') kind: string, @Res() res: Response): Promise<void> {
+    if (kind !== 'summary' && kind !== 'detail') throw new BadRequestException({ code: 'VALIDATION_FAILED', detail: 'kind must be summary or detail' });
+    const file = await buildExport(this.tax.prisma, user.id, id, kind);
+    if (!file) throw new NotFoundException({ code: 'SNAPSHOT_NOT_FOUND' });
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(file.csv);
   }
 
   @Get('snapshots/:id/verify')

@@ -24,7 +24,11 @@
     "review": "Operacje do sprawdzenia: {count}",
     "openReview": "Sprawdź",
     "calculated": "Wyliczono {date}",
-    "accounts": "Giełdy i klucze →"
+    "accounts": "Giełdy i klucze →",
+    "operations": "Operacje →",
+    "export": "Eksport CSV",
+    "exportSummary": "podsumowanie",
+    "exportDetail": "szczegóły"
   },
   "review": {
     "title": "Do sprawdzenia",
@@ -69,5 +73,19 @@
     "FILING_DEADLINE": "Termin złożenia PIT-38",
     "PAYMENT_DEADLINE": "Termin zapłaty podatku",
     "unverified": "termin jeszcze niepotwierdzony — sprawdź na podatki.gov.pl"
+  },
+  "operations": {
+    "title": "Operacje {year}",
+    "type": "Typ",
+    "review": "Status",
+    "allTypes": "Wszystkie typy",
+    "allStatuses": "Wszystkie statusy",
+    "search": "Szukaj (aktywo, notatka)",
+    "sort": "Sortowanie",
+    "newest": "Najnowsze",
+    "oldest": "Najstarsze",
+    "count": "Operacji: {count}",
+    "prev": "Poprzednia",
+    "next": "Następna"
   }
 }

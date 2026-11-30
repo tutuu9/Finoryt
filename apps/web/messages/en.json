@@ -24,7 +24,11 @@
     "review": "Operations to review: {count}",
     "openReview": "Review",
     "calculated": "Calculated {date}",
-    "accounts": "Exchanges and keys →"
+    "accounts": "Exchanges and keys →",
+    "operations": "Operations →",
+    "export": "CSV export",
+    "exportSummary": "summary",
+    "exportDetail": "detail"
   },
   "review": {
     "title": "To review",
@@ -69,5 +73,19 @@
     "FILING_DEADLINE": "PIT-38 filing deadline",
     "PAYMENT_DEADLINE": "Tax payment deadline",
     "unverified": "date not yet confirmed — check podatki.gov.pl"
+  },
+  "operations": {
+    "title": "Operations {year}",
+    "type": "Type",
+    "review": "Status",
+    "allTypes": "All types",
+    "allStatuses": "All statuses",
+    "search": "Search (asset, note)",
+    "sort": "Sorting",
+    "newest": "Newest",
+    "oldest": "Oldest",
+    "count": "Operations: {count}",
+    "prev": "Previous",
+    "next": "Next"
   }
 }
