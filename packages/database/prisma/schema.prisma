@@ -24,6 +24,8 @@ model User {
   updatedAt     DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 
   sessions     Session[]
+  telegramLinks     TelegramLink[]
+  telegramLinkCodes TelegramLinkCode[]
   authAccounts Account[]
   taxYears     TaxYear[]
   accounts     ExchangeAccount[]
@@ -31,6 +33,34 @@ model User {
   snapshots    ReportSnapshot[]
   auditLog     AuditLog[]
   carryForward CarryForward[]
+}
+
+// ---- Telegram (ADR-0011) ---------------------------------------------------------------------------
+
+/// A Telegram account allowed to use the bot on behalf of a user.
+model TelegramLink {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @db.Uuid
+  telegramUserId BigInt
+  linkedAt       DateTime  @default(now()) @db.Timestamptz(3)
+  revokedAt      DateTime? @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([telegramUserId])
+  @@index([userId])
+}
+
+/// One-time link code (only its SHA-256 hash is stored); valid 10 minutes, single use.
+model TelegramLinkCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  codeHash  String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 // ---- Better Auth tables (schema printed from better-auth 1.7.23 getAuthTables) -------------------
