@@ -6,7 +6,7 @@ import { TEST_ORIGIN } from './helpers.js';
 
 const parse = (csv: string): string[][] =>
   csv
-    .replace(/^﻿/, '')
+    .replace(/^\uFEFF/, '')
     .trim()
     .split('\r\n')
     .map((line) => line.match(/("([^"]|"")*"|[^,]*)(,|$)/g)!.map((c) => c.replace(/,$/, '').replace(/^"|"$/g, '').replaceAll('""', '"')).slice(0, -1));
