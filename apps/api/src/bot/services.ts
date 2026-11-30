@@ -12,6 +12,7 @@ export interface Prefs {
   showAmounts: boolean;
   locale: 'pl' | 'en';
   taxYear: number;
+  remindersEnabled: boolean;
 }
 
 export interface AccountStatus {
@@ -67,7 +68,7 @@ export class PrismaBotServices implements BotServices {
 
   async prefs(telegramUserId: bigint): Promise<Prefs> {
     const l = await this.link(telegramUserId);
-    return { showAmounts: l.showAmounts, locale: l.locale === 'en' ? 'en' : 'pl', taxYear: l.taxYear ?? defaultTaxYear(this.now()) };
+    return { showAmounts: l.showAmounts, locale: l.locale === 'en' ? 'en' : 'pl', taxYear: l.taxYear ?? defaultTaxYear(this.now()), remindersEnabled: l.remindersEnabled };
   }
 
   async updatePrefs(telegramUserId: bigint, patch: Partial<Prefs>): Promise<Prefs> {

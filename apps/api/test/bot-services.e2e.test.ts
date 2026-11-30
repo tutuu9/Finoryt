@@ -20,8 +20,8 @@ describe.skipIf(!dockerAvailable)('bot services', { timeout: 180_000 }, () => {
   });
 
   it('prefs default to hidden amounts, Polish, current year; updates persist', async () => {
-    expect(await services.prefs(901n)).toEqual({ showAmounts: false, locale: 'pl', taxYear: 2026 });
-    expect(await services.updatePrefs(901n, { showAmounts: true, locale: 'en' })).toEqual({ showAmounts: true, locale: 'en', taxYear: 2026 });
+    expect(await services.prefs(901n)).toEqual({ showAmounts: false, locale: 'pl', taxYear: 2026, remindersEnabled: true });
+    expect(await services.updatePrefs(901n, { showAmounts: true, locale: 'en' })).toEqual({ showAmounts: true, locale: 'en', taxYear: 2026, remindersEnabled: true });
   });
 
   it('summary, recalculation and review count come from the real services', async () => {

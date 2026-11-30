@@ -26,6 +26,7 @@ model User {
   sessions     Session[]
   telegramLinks     TelegramLink[]
   telegramLinkCodes TelegramLinkCode[]
+  reminders         ReminderDelivery[]
   authAccounts Account[]
   taxYears     TaxYear[]
   accounts     ExchangeAccount[]
@@ -46,6 +47,8 @@ model TelegramLink {
   showAmounts    Boolean   @default(false)
   locale         String    @default("pl")
   taxYear        Int?
+  remindersEnabled Boolean @default(true)
+  reminderOffsets  Int[]   @default([30, 7, 1])
   linkedAt       DateTime  @default(now()) @db.Timestamptz(3)
   revokedAt      DateTime? @db.Timestamptz(3)
 
@@ -53,6 +56,19 @@ model TelegramLink {
 
   @@index([telegramUserId])
   @@index([userId])
+}
+
+/// Delivered tax reminders; the unique key makes daily runs idempotent.
+model ReminderDelivery {
+  id      String   @id @default(uuid()) @db.Uuid
+  userId  String   @db.Uuid
+  key     String
+  channel String
+  sentAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key, channel])
 }
 
 /// One-time link code (only its SHA-256 hash is stored); valid 10 minutes, single use.

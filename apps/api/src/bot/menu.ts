@@ -31,6 +31,7 @@ const T = {
   off: { pl: 'ukryte', en: 'hidden' },
   year: { pl: 'Rok podatkowy', en: 'Tax year' },
   language: { pl: 'Język', en: 'Language' },
+  reminders: { pl: 'Przypomnienia o terminach', en: 'Deadline reminders' },
   privacy: {
     pl: 'Uwaga: wiadomości z botem są przechowywane na serwerach Telegrama.',
     en: 'Note: bot messages are stored on Telegram servers.',
@@ -96,9 +97,10 @@ export function renderAccounts(accounts: AccountStatus[], l: L): { text: string;
 
 export function renderSettings(prefs: Prefs, years: number[]): { text: string; keyboard: InlineKeyboard } {
   const l = prefs.locale;
-  const text = [`⚙️ ${t('settings', l)}`, '', `${t('amounts', l)}: ${prefs.showAmounts ? t('on', l) : t('off', l)}`, `${t('year', l)}: ${prefs.taxYear}`, `${t('language', l)}: ${l.toUpperCase()}`, '', t('privacy', l)].join('\n');
+  const text = [`⚙️ ${t('settings', l)}`, '', `${t('amounts', l)}: ${prefs.showAmounts ? t('on', l) : t('off', l)}`, `${t('year', l)}: ${prefs.taxYear}`, `${t('language', l)}: ${l.toUpperCase()}`, `${t('reminders', l)}: ${prefs.remindersEnabled ? t('on', l) : t('off', l)}`, '', t('privacy', l)].join('\n');
   const keyboard = new InlineKeyboard()
     .text(`${t('amounts', l)}: ${prefs.showAmounts ? t('off', l) : t('on', l)}`, `set:amounts:${prefs.showAmounts ? 0 : 1}`).row();
+  keyboard.text(`${t('reminders', l)}: ${prefs.remindersEnabled ? t('off', l) : t('on', l)}`, `set:reminders:${prefs.remindersEnabled ? 0 : 1}`).row();
   for (const y of years) keyboard.text(`${y === prefs.taxYear ? '● ' : ''}${y}`, `set:year:${y}`);
   keyboard.row().text('PL', 'set:lang:pl').text('EN', 'set:lang:en').row().text(t('btnBack', l), 'pit');
   return { text, keyboard };
