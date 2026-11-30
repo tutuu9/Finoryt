@@ -20,6 +20,8 @@ NestJS 12 (ESM) REST API and background worker (pg-boss) for Finoryt.
 - Credentials are encrypted with AES-256-GCM (random IV, account id as AAD) using `CREDENTIALS_KEYS`; only a masked key is ever returned. OKX EU keys are rejected unless their permission is exactly `read_only`; Bybit EU and MEXC keys are marked "unverifiable".
 - Foreign or unknown ids return 404. All changes are written to the audit log without secret values.
 
+For encryption key rotation, stop the API and worker. Add the new highest-version key to `CREDENTIALS_KEYS` alongside all keys still needed to read stored credentials. From the repository root, run `pnpm build` and then `pnpm credentials:rotate` with the usual API environment. The command reports the number of updated credentials. If it fails partway through, keep the same keyring and retry after correcting the error. Rows already using the highest-version key are skipped. Restart the API and worker with the new key configured.
+
 ## In-app sync (OKX EU)
 
 - `POST /api/v1/accounts/:id/sync` (202) creates a `SyncRun` and queues job `sync.account` (pg-boss, `singletonKey` = account, 2 retries with backoff). At most one queued/running run per account — enforced by the partial unique index `SyncRun_one_active_per_account` (409 `SYNC_ALREADY_RUNNING`). Runs stuck for over 2 hours are released as `STALE`.
