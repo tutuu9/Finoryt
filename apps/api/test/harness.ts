@@ -42,12 +42,12 @@ export interface Harness {
 
 const noSleep = async (): Promise<void> => undefined;
 
-export async function startHarness(): Promise<Harness> {
+export async function startHarness(options: { env?: Record<string, string> } = {}): Promise<Harness> {
   const container: StartedPostgreSqlContainer = await new PostgreSqlContainer('postgres:17-alpine').start();
   const url = container.getConnectionUri();
   await applyMigrationsForTests(url);
   const prisma = createPrismaClient(url);
-  const config = testConfig(url);
+  const config = testConfig(url, options.env);
   const okx = fakeOkxFetch();
   const nbp = fakeNbpFetch();
 

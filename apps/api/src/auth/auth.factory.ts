@@ -5,6 +5,7 @@
 import { betterAuth } from 'better-auth';
 import pg from 'pg';
 import type { AppConfig } from '../config.js';
+import { telegramPlugin } from './telegram-plugin.js';
 
 export function createAuth(config: AppConfig, pool: pg.Pool) {
   return betterAuth({
@@ -43,6 +44,7 @@ export function createAuth(config: AppConfig, pool: pg.Pool) {
       defaultCookieAttributes: { httpOnly: true, sameSite: 'lax', secure: config.secureCookies },
     },
     telemetry: { enabled: false },
+    plugins: config.telegramBotToken ? [telegramPlugin(config.telegramBotToken, pool)] : [],
   });
 }
 
