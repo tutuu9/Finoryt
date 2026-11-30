@@ -40,3 +40,7 @@ Thumbs.db
 
 # Claude / agents local settings
 .claude/settings.local.json
+
+# Next.js
+.next/
+next-env.d.ts

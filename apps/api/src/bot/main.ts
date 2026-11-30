@@ -16,7 +16,7 @@ if (!token || !/^\d+:[A-Za-z0-9_-]{30,}$/.test(token)) {
 const prisma = createPrismaClient(config.databaseUrl);
 const queue = new PgBossJobQueue(config);
 await queue.onModuleInit();
-const bot = createBot(token, { links: new TelegramLinkService(prisma), services: new PrismaBotServices(prisma, queue) });
+const bot = createBot(token, { links: new TelegramLinkService(prisma), services: new PrismaBotServices(prisma, queue), miniAppUrl: config.publicUrl });
 
 const stop = async (): Promise<void> => {
   await bot.stop();

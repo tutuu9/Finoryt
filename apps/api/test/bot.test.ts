@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 /** Random key-shaped string per run (no secret-looking literals in the repo). */
 const fakeKey = (): string => `k1${randomBytes(18).toString('hex')}`;
 import type { Update } from 'grammy/types';
-import { formatPln } from '../src/bot/menu.js';
+import { formatPln, mainKeyboard } from '../src/bot/menu.js';
 import type { SnapshotView } from '../src/tax/calculation.service.js';
 import { createBot, INVALID_CODE_REPLY, KEY_WARNING, LINKED_REPLY, looksLikeSecret, NEUTRAL_REPLY, type BotDeps } from '../src/bot/bot.js';
 
@@ -112,6 +112,15 @@ describe('bot menu', () => {
     await h.press(42, 'calc');
     expect(h.services.state.recalcs).toBe(0);
     expect(h.calls.map((c) => c.method)).toEqual(['answerCallbackQuery']);
+  });
+});
+
+describe('Mini App buttons', () => {
+  it('appear only for an https URL', () => {
+    const buttons = (url?: string) => mainKeyboard('pl', url).inline_keyboard.flat();
+    expect(buttons('https://tax.example.test').filter((b) => 'web_app' in b).map((b) => (b as { web_app: { url: string } }).web_app.url)).toEqual(['https://tax.example.test', 'https://tax.example.test/review']);
+    expect(buttons('http://localhost:3000').some((b) => 'web_app' in b)).toBe(false);
+    expect(buttons().some((b) => 'web_app' in b)).toBe(false);
   });
 });
 

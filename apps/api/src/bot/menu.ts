@@ -17,6 +17,8 @@ const T = {
   btnRecalc: { pl: '🧮 Przelicz', en: '🧮 Recalculate' },
   btnAccounts: { pl: '🏦 Giełdy', en: '🏦 Exchanges' },
   btnSettings: { pl: '⚙️ Ustawienia', en: '⚙️ Settings' },
+  btnApp: { pl: '📱 Aplikacja', en: '📱 App' },
+  btnReview: { pl: '📝 Do sprawdzenia', en: '📝 To review' },
   btnBack: { pl: '⬅️ Wstecz', en: '⬅️ Back' },
   accounts: { pl: 'Giełdy i synchronizacja', en: 'Exchanges and sync' },
   noAccounts: { pl: 'Brak kont. Dodaj konto w aplikacji Finoryt.', en: 'No accounts. Add one in the Finoryt app.' },
@@ -70,8 +72,11 @@ export function renderSummary(prefs: Prefs, snapshot: SnapshotView | null, revie
   return lines.join('\n');
 }
 
-export function mainKeyboard(l: L): InlineKeyboard {
-  return new InlineKeyboard()
+export function mainKeyboard(l: L, miniAppUrl?: string | null): InlineKeyboard {
+  const kb = new InlineKeyboard();
+  // Mini App (web app inside Telegram) needs an https URL.
+  if (miniAppUrl?.startsWith('https://')) kb.webApp(t('btnApp', l), miniAppUrl).webApp(t('btnReview', l), `${miniAppUrl}/review`).row();
+  return kb
     .text(t('btnPit', l), 'pit').text(t('btnRecalc', l), 'calc').row()
     .text(t('btnAccounts', l), 'acc').text(t('btnSettings', l), 'set');
 }

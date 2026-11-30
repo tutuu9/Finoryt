@@ -37,6 +37,8 @@ class RateLimiter {
 export interface BotDeps {
   links: Pick<TelegramLinkService, 'consume' | 'userFor' | 'unlinkTelegram'>;
   services: BotServices;
+  /** Public https URL of the web app, opened as the Mini App. */
+  miniAppUrl?: string | null;
   /** Tax years with a rule set (choice in Settings). */
   years?: number[];
   now?: () => number;
@@ -68,7 +70,7 @@ export function createBot(token: string, deps: BotDeps, config?: BotConfig<Finor
   const summaryView = async (ctx: FinorytContext) => {
     const prefs = await deps.services.prefs(tgId(ctx));
     const [snapshot, review] = await Promise.all([deps.services.summary(ctx.finorytUserId!, prefs.taxYear), deps.services.reviewCount(ctx.finorytUserId!, prefs.taxYear)]);
-    return { text: renderSummary(prefs, snapshot, review), keyboard: mainKeyboard(prefs.locale) };
+    return { text: renderSummary(prefs, snapshot, review), keyboard: mainKeyboard(prefs.locale, deps.miniAppUrl) };
   };
 
   /** Replace the menu message in place when coming from a button, otherwise send a new one. */

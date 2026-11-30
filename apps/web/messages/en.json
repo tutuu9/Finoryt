@@ -1,0 +1,36 @@
+{
+  "app": { "title": "Finoryt — PIT-38", "loading": "Loading…", "language": "Language", "signOut": "Sign out" },
+  "login": {
+    "title": "Sign in",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "failed": "Sign-in failed.",
+    "telegramFailed": "This Telegram account is not linked to Finoryt."
+  },
+  "summary": {
+    "title": "PIT-38 · virtual currencies {year}",
+    "final": "Final calculation",
+    "preliminary": "Preliminary calculation — not tax advice",
+    "stale": "Data changed since the last calculation.",
+    "none": "No calculation yet.",
+    "recalculate": "Recalculate",
+    "blockers": "To resolve",
+    "review": "Operations to review: {count}",
+    "openReview": "Review",
+    "calculated": "Calculated {date}"
+  },
+  "review": {
+    "title": "To review",
+    "empty": "Everything is reviewed.",
+    "kind": "Classification",
+    "reason": "Reason",
+    "amount": "Amount",
+    "currency": "Currency",
+    "lineKind": "Amount type",
+    "save": "Save",
+    "saved": "Saved.",
+    "failed": "Could not save",
+    "back": "Back"
+  }
+}
