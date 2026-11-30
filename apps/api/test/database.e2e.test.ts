@@ -53,7 +53,10 @@ describe.skipIf(!dockerAvailable)('PostgreSQL integration', { timeout: 180_000 }
     const agent = request.agent(server);
     const res = await agent.post('/api/auth/sign-in/email').set('Origin', TEST_ORIGIN).send({ email: who.email, password: who.password });
     expect(res.status).toBe(200);
-    return agent;
+    const cookie = (res.headers['set-cookie'] as string[] | undefined)?.find((header) => header.startsWith('finoryt.session_token='));
+    const token: unknown = res.body.token;
+    if (!cookie || typeof token !== 'string' || !token) throw new Error('Sign-in did not return a session cookie and token');
+    return { agent, cookie, token };
   };
 
   beforeAll(async () => {
@@ -102,17 +105,38 @@ describe.skipIf(!dockerAvailable)('PostgreSQL integration', { timeout: 180_000 }
   });
 
   it('sign-in sets an HttpOnly session cookie and /me returns the user', async () => {
-    const res = await request(server).post('/api/auth/sign-in/email').set('Origin', TEST_ORIGIN).send({ email: OWNER.email, password: OWNER.password }).expect(200);
-    const cookie = String(res.headers['set-cookie']);
-    expect(cookie).toContain('finoryt.session_token=');
+    const { agent, cookie } = await signIn(OWNER);
     expect(cookie.toLowerCase()).toContain('httponly');
     expect(cookie.toLowerCase()).toContain('samesite=lax');
-    const agent = await signIn(OWNER);
     expect((await agent.get('/api/v1/me').expect(200)).body).toMatchObject({ email: OWNER.email });
   });
 
+  it('rejects a valid session cookie after the database session expires', async () => {
+    const { agent, cookie, token } = await signIn(OWNER);
+    await agent.get('/api/v1/me').expect(200);
+    await prisma.session.update({ where: { token }, data: { expiresAt: new Date(Date.now() - 60_000) } });
+
+    const res = await request(server).get('/api/v1/me').set('Cookie', cookie.replace(/;.*/, '')).expect(401);
+    expect(res.body).toMatchObject({ code: 'NOT_AUTHENTICATED' });
+  });
+
+  it('sign-out clears the session cookie and rejects replay of the previous cookie', async () => {
+    const { agent, cookie, token } = await signIn(OWNER);
+    await agent.get('/api/v1/me').expect(200);
+
+    const signedOut = await agent.post('/api/auth/sign-out').set('Origin', TEST_ORIGIN).expect(200);
+    expect(signedOut.body).toMatchObject({ success: true });
+    expect(signedOut.headers['set-cookie']).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^finoryt\.session_token=;.*Max-Age=0\b/i)]),
+    );
+    expect(await prisma.session.findUnique({ where: { token } })).toBeNull();
+
+    const res = await request(server).get('/api/v1/me').set('Cookie', cookie.replace(/;.*/, '')).expect(401);
+    expect(res.body).toMatchObject({ code: 'NOT_AUTHENTICATED' });
+  });
+
   it('accounts and credentials: encrypted at rest, verified, masked, isolated per user', async () => {
-    const owner = await signIn(OWNER);
+    const { agent: owner } = await signIn(OWNER);
     const created = await owner.post('/api/v1/accounts').set('Origin', TEST_ORIGIN).send({ source: 'OKX_EU', label: 'OKX main' }).expect(201);
     const id = created.body.id as string;
 
@@ -131,7 +155,7 @@ describe.skipIf(!dockerAvailable)('PostgreSQL integration', { timeout: 180_000 }
 
     // another user cannot see or touch the account
     await app.get(AuthService).createUserWithPassword(OTHER);
-    const other = await signIn(OTHER);
+    const { agent: other } = await signIn(OTHER);
     expect((await other.get('/api/v1/accounts').expect(200)).body).toEqual([]);
     await other.put(`/api/v1/accounts/${id}/credentials`).set('Origin', TEST_ORIGIN).send({ apiKey: 'readonly-key-zzzzzz', apiSecret: secret }).expect(404);
     await other.delete(`/api/v1/accounts/${id}/credentials`).set('Origin', TEST_ORIGIN).expect(404);
