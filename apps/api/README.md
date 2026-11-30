@@ -50,6 +50,7 @@ For encryption key rotation, stop the API and worker. Add the new highest-versio
 
 - Third entry point `src/bot/main.ts` (`pnpm --filter @finoryt/api start:bot`), grammY 1.46.0, long polling (no public port). Needs `TELEGRAM_BOT_TOKEN` (never logged or stored) and the usual `DATABASE_URL` etc.; set `TELEGRAM_BOT_USERNAME` in the API for deep links.
 - Linking: `POST /api/v1/telegram/link-code` returns a one-time code (10 min, stored as SHA-256 only) and a `t.me/<bot>?start=<code>` deep link; `/start <code>` or `/link <code>` in the bot links the account. `GET/DELETE /api/v1/telegram/link`, `/unlink` in the bot. Linking is audited; one active link per Telegram account (partial unique index).
+- Menu (`/start` when linked): PIT-38 summary of the latest snapshot (status, stale flag, revenue, costs of the year and prior years, income, carry-forward, tax due, review count) with buttons PIT-38 · Recalculate · Exchanges (last run per account, sync button) · Settings (amounts shown/hidden, tax year, PL/EN). Amounts are hidden by default; Polish formatting `4 850,00 zł`; official field names in Polish. Operations/review/keys/export screens open in the Mini App (#57).
 - Only private chats with linked accounts get answers; others get a neutral reply. 20 messages/minute per Telegram user. Messages that look like API keys are deleted with a warning; message contents are never logged.
 
 Conventions:

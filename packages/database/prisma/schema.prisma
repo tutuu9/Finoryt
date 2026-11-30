@@ -42,6 +42,10 @@ model TelegramLink {
   id             String    @id @default(uuid()) @db.Uuid
   userId         String    @db.Uuid
   telegramUserId BigInt
+  /// Amounts are hidden in chat unless the user opts in (ADR-0011).
+  showAmounts    Boolean   @default(false)
+  locale         String    @default("pl")
+  taxYear        Int?
   linkedAt       DateTime  @default(now()) @db.Timestamptz(3)
   revokedAt      DateTime? @db.Timestamptz(3)
 
