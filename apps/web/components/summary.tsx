@@ -70,6 +70,7 @@ export function Summary({ year }: { year: number }) {
         <span>{t('review', { count: review })}</span>
         {review > 0 && <Link href={`/review?year=${year}`} className="text-[var(--accent)]">{t('openReview')} →</Link>}
       </div>
+      <Link href="/accounts" className="block rounded-xl bg-[var(--card)] p-3 text-[var(--accent)]">{t('accounts')}</Link>
       <button onClick={recalc} disabled={busy} className="w-full rounded-md bg-[var(--accent)] p-2 text-[var(--accent-fg)] disabled:opacity-50">
         {t('recalculate')}
       </button>

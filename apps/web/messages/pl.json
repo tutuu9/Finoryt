@@ -1,5 +1,10 @@
 {
-  "app": { "title": "Finoryt — PIT-38", "loading": "Ładowanie…", "language": "Język", "signOut": "Wyloguj" },
+  "app": {
+    "title": "Finoryt — PIT-38",
+    "loading": "Ładowanie…",
+    "language": "Język",
+    "signOut": "Wyloguj"
+  },
   "login": {
     "title": "Logowanie",
     "email": "E-mail",
@@ -18,7 +23,8 @@
     "blockers": "Do wyjaśnienia",
     "review": "Operacje do sprawdzenia: {count}",
     "openReview": "Sprawdź",
-    "calculated": "Wyliczono {date}"
+    "calculated": "Wyliczono {date}",
+    "accounts": "Giełdy i klucze →"
   },
   "review": {
     "title": "Do sprawdzenia",
@@ -32,5 +38,27 @@
     "saved": "Zapisano.",
     "failed": "Nie udało się zapisać",
     "back": "Wstecz"
+  },
+  "accounts": {
+    "title": "Giełdy i klucze API",
+    "label": "Nazwa",
+    "add": "Dodaj",
+    "key": "Klucz",
+    "readOnlyVerified": "tylko odczyt ✓",
+    "unverifiable": "uprawnień nie można sprawdzić — upewnij się, że klucz jest tylko do odczytu",
+    "readOnlyHint": "Utwórz na giełdzie klucz TYLKO DO ODCZYTU. Klucz jest szyfrowany na Twoim serwerze; nigdy nie wysyłaj go w czacie.",
+    "saveKeys": "Zapisz klucze",
+    "keysSaved": "Klucze zapisane.",
+    "replaceKeys": "Zmień klucze",
+    "removeKeys": "Usuń klucze",
+    "confirmRemoveKeys": "Usunąć zapisane klucze? Odwołaj je też na giełdzie.",
+    "sync": "Synchronizuj",
+    "syncSoon": "Synchronizacja w aplikacji dla tej giełdy będzie dostępna później.",
+    "review": "do sprawdzenia",
+    "failed": "Nie udało się",
+    "telegramLink": "Połącz z Telegramem",
+    "telegramOpen": "Otwórz bota i połącz (kod ważny 10 minut)",
+    "telegramSend": "Wyślij botowi:",
+    "telegramLinked": "Telegram jest połączony."
   }
 }

@@ -1,5 +1,10 @@
 {
-  "app": { "title": "Finoryt — PIT-38", "loading": "Loading…", "language": "Language", "signOut": "Sign out" },
+  "app": {
+    "title": "Finoryt — PIT-38",
+    "loading": "Loading…",
+    "language": "Language",
+    "signOut": "Sign out"
+  },
   "login": {
     "title": "Sign in",
     "email": "Email",
@@ -18,7 +23,8 @@
     "blockers": "To resolve",
     "review": "Operations to review: {count}",
     "openReview": "Review",
-    "calculated": "Calculated {date}"
+    "calculated": "Calculated {date}",
+    "accounts": "Exchanges and keys →"
   },
   "review": {
     "title": "To review",
@@ -32,5 +38,27 @@
     "saved": "Saved.",
     "failed": "Could not save",
     "back": "Back"
+  },
+  "accounts": {
+    "title": "Exchanges and API keys",
+    "label": "Name",
+    "add": "Add",
+    "key": "Key",
+    "readOnlyVerified": "read-only ✓",
+    "unverifiable": "permissions cannot be checked — make sure the key is read-only",
+    "readOnlyHint": "Create a READ-ONLY key on the exchange. It is encrypted on your server; never send it in a chat.",
+    "saveKeys": "Save keys",
+    "keysSaved": "Keys saved.",
+    "replaceKeys": "Replace keys",
+    "removeKeys": "Remove keys",
+    "confirmRemoveKeys": "Remove the stored keys? Also revoke them on the exchange.",
+    "sync": "Sync",
+    "syncSoon": "In-app sync for this exchange comes later.",
+    "review": "to review",
+    "failed": "Failed",
+    "telegramLink": "Link Telegram",
+    "telegramOpen": "Open the bot and link (code valid 10 minutes)",
+    "telegramSend": "Send to the bot:",
+    "telegramLinked": "Telegram is linked."
   }
 }
