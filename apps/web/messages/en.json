@@ -60,5 +60,14 @@
     "telegramOpen": "Open the bot and link (code valid 10 minutes)",
     "telegramSend": "Send to the bot:",
     "telegramLinked": "Telegram is linked."
+  },
+  "calendar": {
+    "title": "Deadlines",
+    "DOWNLOAD_STATEMENTS": "Download annual statements",
+    "FILING_OPENS": "PIT-38 filing opens",
+    "REVIEW_OPERATIONS": "Review operations",
+    "FILING_DEADLINE": "PIT-38 filing deadline",
+    "PAYMENT_DEADLINE": "Tax payment deadline",
+    "unverified": "date not yet confirmed — check podatki.gov.pl"
   }
 }

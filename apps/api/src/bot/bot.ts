@@ -111,7 +111,7 @@ export function createBot(token: string, deps: BotDeps, config?: BotConfig<Finor
     } else if (data.startsWith('set:')) {
       const [, key, value] = data.split(':');
       const patch =
-        key === 'amounts' ? { showAmounts: value === '1' } : key === 'lang' && (value === 'pl' || value === 'en') ? { locale: value } : key === 'year' && years.includes(Number(value)) ? { taxYear: Number(value) } : null;
+        key === 'amounts' ? { showAmounts: value === '1' } : key === 'reminders' ? { remindersEnabled: value === '1' } : key === 'lang' && (value === 'pl' || value === 'en') ? { locale: value } : key === 'year' && years.includes(Number(value)) ? { taxYear: Number(value) } : null;
       const next = patch ? await deps.services.updatePrefs(tgId(ctx), patch as never) : prefs;
       await show(ctx, renderSettings(next, years));
     }

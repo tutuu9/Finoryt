@@ -51,7 +51,7 @@ function harness(linkedIds: Set<number>, validCode = 'valid-code-0123456789') {
 
 /** In-memory services with a synthetic 2026 snapshot. */
 function fakeServices() {
-  const state = { prefs: { showAmounts: false, locale: 'pl' as 'pl' | 'en', taxYear: 2026 }, recalcs: 0, synced: [] as string[] };
+  const state = { prefs: { showAmounts: false, locale: 'pl' as 'pl' | 'en', taxYear: 2026, remindersEnabled: true }, recalcs: 0, synced: [] as string[] };
   const snapshot: SnapshotView = {
     id: 's-1', taxYear: 2026, status: 'PRELIMINARY', ruleSetId: 'PL-2026-v1', engineVersion: '0.1.0', inputHash: 'h', createdAt: '2026-11-30T10:00:00.000Z', stale: false, warnings: [],
     result: {
@@ -92,7 +92,7 @@ describe('bot menu', () => {
     await h.press(42, 'set:lang:en');
     await h.press(42, 'set:year:2025');
     await h.press(42, 'set:year:1999'); // ignored
-    expect(h.services.state.prefs).toEqual({ showAmounts: true, locale: 'en', taxYear: 2025 });
+    expect(h.services.state.prefs).toEqual({ showAmounts: true, locale: 'en', taxYear: 2025, remindersEnabled: true });
     await h.press(42, 'pit');
     expect(h.lastText()).toContain('To review: 3');
   });

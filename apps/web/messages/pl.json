@@ -60,5 +60,14 @@
     "telegramOpen": "Otwórz bota i połącz (kod ważny 10 minut)",
     "telegramSend": "Wyślij botowi:",
     "telegramLinked": "Telegram jest połączony."
+  },
+  "calendar": {
+    "title": "Terminy",
+    "DOWNLOAD_STATEMENTS": "Pobierz wyciągi roczne",
+    "FILING_OPENS": "Start składania PIT-38",
+    "REVIEW_OPERATIONS": "Sprawdź operacje",
+    "FILING_DEADLINE": "Termin złożenia PIT-38",
+    "PAYMENT_DEADLINE": "Termin zapłaty podatku",
+    "unverified": "termin jeszcze niepotwierdzony — sprawdź na podatki.gov.pl"
   }
 }

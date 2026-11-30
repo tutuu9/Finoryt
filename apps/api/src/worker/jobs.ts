@@ -3,6 +3,7 @@
  * and handlers re-check ownership before touching data (docs/security/threat-model.md).
  */
 import type { PgBoss } from 'pg-boss';
+import { REMINDERS_JOB, type ReminderService } from '../calendar/reminders.js';
 import { SYNC_JOB, SyncService, type SyncDeps, type SyncJobData } from '../sync/sync.service.js';
 
 export interface JobDefinition<T extends object = object> {
@@ -31,9 +32,14 @@ export function syncJob(deps: SyncDeps): JobDefinition<SyncJobData> {
   };
 }
 
-export function createJobs(deps?: SyncDeps): JobDefinition[] {
+export function remindersJob(service: ReminderService): JobDefinition {
+  return { name: REMINDERS_JOB, handle: () => service.runDaily() };
+}
+
+export function createJobs(deps?: SyncDeps, reminders?: ReminderService): JobDefinition[] {
   const jobs: JobDefinition[] = [heartbeatJob as JobDefinition];
   if (deps) jobs.push(syncJob(deps) as JobDefinition);
+  if (reminders) jobs.push(remindersJob(reminders));
   return jobs;
 }
 

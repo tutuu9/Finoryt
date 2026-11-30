@@ -54,6 +54,11 @@ For encryption key rotation, stop the API and worker. Add the new highest-versio
 - Mini App sign-in: with `TELEGRAM_BOT_TOKEN` set in the API, `POST /api/auth/sign-in/telegram {initData}` (Better Auth plugin) validates the Mini App `initData` per core.telegram.org (HMAC with the `WebAppData`-derived key, constant-time compare, `auth_date` ≤ 1 h), looks up the linked user and sets the normal session cookie; 10 attempts per minute. Unlinked, tampered or expired data → 401.
 - Only private chats with linked accounts get answers; others get a neutral reply. 20 messages/minute per Telegram user. Messages that look like API keys are deleted with a warning; message contents are never logged.
 
+## Tax calendar and reminders
+
+- `GET /api/v1/calendar?year=` — download statements (15 Jan), filing window opens, review operations (30 days before the deadline), filing deadline, payment deadline. Dates come from the rule-set metadata (official source per year; 2026 flagged unverified) — never computed by a generic business-day rule.
+- The worker runs `reminders.daily` at 09:00 Europe/Warsaw (when `TELEGRAM_BOT_TOKEN` is set) and messages linked users 30, 7 and 1 days before and on the day. Each reminder is claimed in `ReminderDelivery` before sending (idempotent; a failed send is retried next day). No amounts in reminders. Users can switch reminders off in the bot settings.
+
 Conventions:
 
 - Configuration from environment, validated with zod at startup (`src/config.ts`); invalid values are reported by name only.
