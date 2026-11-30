@@ -1,0 +1,36 @@
+{
+  "app": { "title": "Finoryt — PIT-38", "loading": "Ładowanie…", "language": "Język", "signOut": "Wyloguj" },
+  "login": {
+    "title": "Logowanie",
+    "email": "E-mail",
+    "password": "Hasło",
+    "submit": "Zaloguj",
+    "failed": "Nie udało się zalogować.",
+    "telegramFailed": "To konto Telegram nie jest połączone z Finoryt."
+  },
+  "summary": {
+    "title": "PIT-38 · waluty wirtualne {year}",
+    "final": "Wyliczenie końcowe",
+    "preliminary": "Wyliczenie wstępne — nie jest poradą podatkową",
+    "stale": "Dane zmieniły się od ostatniego wyliczenia.",
+    "none": "Brak wyliczenia.",
+    "recalculate": "Przelicz",
+    "blockers": "Do wyjaśnienia",
+    "review": "Operacje do sprawdzenia: {count}",
+    "openReview": "Sprawdź",
+    "calculated": "Wyliczono {date}"
+  },
+  "review": {
+    "title": "Do sprawdzenia",
+    "empty": "Wszystko sprawdzone.",
+    "kind": "Kwalifikacja",
+    "reason": "Uzasadnienie",
+    "amount": "Kwota",
+    "currency": "Waluta",
+    "lineKind": "Rodzaj kwoty",
+    "save": "Zapisz",
+    "saved": "Zapisano.",
+    "failed": "Nie udało się zapisać",
+    "back": "Wstecz"
+  }
+}

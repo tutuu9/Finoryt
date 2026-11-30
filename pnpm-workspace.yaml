@@ -12,3 +12,6 @@ allowBuilds:
   cpu-features: false
   ssh2: false
   protobufjs: false
+  # Optional native builds pulled in by Next.js/next-intl tooling; the build works without them.
+  '@parcel/watcher': false
+  '@swc/core': false

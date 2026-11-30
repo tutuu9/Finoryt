@@ -11,7 +11,7 @@
   },
   "scripts": {
     "generate": "pnpm --filter @finoryt/database run generate",
-    "build": "pnpm generate && tsc -b",
+    "build": "pnpm generate && tsc -b && pnpm --filter @finoryt/web run build:web",
     "typecheck": "pnpm generate && tsc -b",
     "test": "vitest run",
     "lint": "eslint .",
@@ -22,7 +22,8 @@
     "credentials:rotate": "node --env-file-if-exists=.env apps/api/dist/cli/rotate-credentials.js",
     "dev:api": "node --env-file=.env apps/api/dist/main.js",
     "dev:worker": "node --env-file=.env apps/api/dist/worker/main.js",
-    "sync": "pnpm --filter @finoryt/integrations run sync"
+    "sync": "pnpm --filter @finoryt/integrations run sync",
+    "dev:web": "pnpm --filter @finoryt/web dev"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
