@@ -22,6 +22,8 @@ const schema = z.object({
   CREDENTIALS_KEYS: z.string().min(1, 'CREDENTIALS_KEYS is required'),
   /** Bot username without @ (for deep links); the bot token is only read by the bot process. */
   TELEGRAM_BOT_USERNAME: z.string().regex(/^[A-Za-z0-9_]{5,32}$/, 'TELEGRAM_BOT_USERNAME must be a bot username').optional(),
+  /** Enables Mini App sign-in (initData validation). Never logged. */
+  TELEGRAM_BOT_TOKEN: z.string().regex(/^\d+:[A-Za-z0-9_-]{30,}$/, 'TELEGRAM_BOT_TOKEN is malformed').optional(),
   /** OpenAPI UI at /api/docs; off by default in production. */
   API_DOCS: z.enum(['on', 'off']).optional(),
 });
@@ -38,6 +40,7 @@ export interface AppConfig {
   credentialKeys: Map<number, Buffer>;
   apiDocs: boolean;
   telegramBotUsername: string | null;
+  telegramBotToken: string | null;
   version: string;
 }
 
@@ -84,6 +87,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     credentialKeys: parseCredentialKeys(c.CREDENTIALS_KEYS),
     apiDocs: c.API_DOCS ? c.API_DOCS === 'on' : c.NODE_ENV !== 'production',
     telegramBotUsername: c.TELEGRAM_BOT_USERNAME ?? null,
+    telegramBotToken: c.TELEGRAM_BOT_TOKEN ?? null,
     version: APP_VERSION,
   };
 }
