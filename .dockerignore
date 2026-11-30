@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/.next
+**/*.tsbuildinfo
+packages/database/src/generated
+.git
+.github
+.env
+.env.*
+!.env.example
+private
+samples-real
+*.csv
+*.xlsx
+*.pdf
+coverage

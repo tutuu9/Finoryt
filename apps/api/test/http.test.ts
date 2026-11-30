@@ -59,6 +59,11 @@ describe('config', () => {
       expect((error as Error).message).not.toContain('hunter2');
     }
   });
+  it('treats empty optional variables as unset (Compose passes "")', () => {
+    const c = loadConfig({ DATABASE_URL: 'postgresql://h/db', AUTH_SECRET: 'x'.repeat(32), CREDENTIALS_KEYS: `v1:${Buffer.alloc(32).toString('base64')}`, TELEGRAM_BOT_TOKEN: '', TELEGRAM_BOT_USERNAME: '', TRUSTED_ORIGINS: '' });
+    expect(c.telegramBotToken).toBeNull();
+    expect(c.telegramBotUsername).toBeNull();
+  });
   it('derives trusted origins and secure cookies from PUBLIC_URL', () => {
     const c = loadConfig({ ...process.env, DATABASE_URL: 'postgresql://h/db', AUTH_SECRET: 'x'.repeat(32), CREDENTIALS_KEYS: `v1:${Buffer.alloc(32).toString('base64')}`, PUBLIC_URL: 'https://tax.example.test/app', TRUSTED_ORIGINS: 'http://localhost:5173' });
     expect(c.trustedOrigins).toEqual(['https://tax.example.test', 'http://localhost:5173']);
