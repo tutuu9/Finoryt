@@ -32,6 +32,10 @@ Details: [docs/tax/pit-38-fields.md](docs/tax/pit-38-fields.md).
 
 Node.js LTS · TypeScript · NestJS · PostgreSQL · Prisma · Next.js · Tailwind · shadcn/ui · next-intl (PL/EN) · pnpm workspaces · Docker Compose · GitHub Actions. Rationale: [docs/adr](docs/adr).
 
+## Self-hosting
+
+See [docs/self-hosting.md](docs/self-hosting.md): `docker compose up -d --build` on a VPS with a domain (automatic HTTPS).
+
 ## Development
 
 Requirements: Node.js 24+, pnpm 11, Docker (for the local database and integration tests).

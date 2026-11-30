@@ -62,7 +62,8 @@ export function parseCredentialKeys(spec: string): Map<number, Buffer> {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
-  const parsed = schema.safeParse(env);
+  // Empty variables (e.g. `FOO=` or `${FOO:-}` in Compose) count as not set.
+  const parsed = schema.safeParse(Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined && v !== '')));
   if (!parsed.success) {
     // Names of invalid variables only — never their values.
     const problems = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
