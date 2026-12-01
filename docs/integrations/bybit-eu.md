@@ -47,18 +47,24 @@ Hosts: `https://api.bybit.eu`, `https://api.bytick.eu`; testnet `https://api-tes
 - The EU docs site has only "Tax API V3" and "FinAPI Sandbox"; all `/eu-docs/v5/*` pages return 404 (checked 2026-11-29). Global v5 endpoints (`/v5/execution/list` etc.) are **not** documented for Bybit EU and are not used.
 - No server-time endpoint is documented; `finoryt-sync` aligns its clock from the `server_timestamp[...]` value in retCode 10002 errors.
 
-## Mapping (draft)
+## Mapping
 
-| Raw | Event | Default tax classification |
+Status: **confirmed-docs, not verified on a real file** (#26). Implementation: `packages/integrations/src/bybit-eu/map.ts`; fields re-checked at <https://bybit-exchange.github.io/eu-docs/tax/explain> on 2026-12-01. Input rows are the JSONL produced by `scripts/orc-to-jsonl.py` (all values strings; JSON numbers are reported as issues). Timestamps are UNIX ms, read as UTC. Each report is the only source for its operation; the Tax API has no status field, so every row is treated as completed.
+
+| Report (dataset) | Event | Notes |
 |---|---|---|
-| Spot Buy with fiat quote (EUR/PLN/USD) | `TRADE` legs: fiat out, crypto in, fee | acquisition cost (fiat + fiat fee) |
-| Spot Sell to fiat quote | fiat in, crypto out, fee | revenue (disposal) + disposal cost (fee) |
-| Spot trade crypto/crypto quote (incl. USDT/USDC) | crypto out, crypto in | **review** — depends on whether both are *waluty wirtualne* (stablecoins: see tax rules) |
-| P2P buy/sell | `TRADE` with `channel=P2P` | acquisition / revenue, link to bank evidence |
-| Express / third-party deposit | card/third-party purchase | acquisition |
-| Fiat deposit/withdraw | `DEPOSIT`/`WITHDRAWAL` fiat | not taxable; fee → review |
-| Crypto deposit/withdraw | `TRANSFER` candidate | not taxable; network fee in crypto → review |
-| Earn, bonus, coupon, airdrop | `INCOME_OTHER` | **manual review by default** |
+| TRADE/1 (`trade-1`) | `TRADE`/SPOT: quote out = `ExecValue` (gross), base in = `ExecValue / ExecPrice`, `TradingFee` in `FeeToken` as FEE leg | No quantity field is documented; if the division is not exact the row becomes `UNKNOWN` for manual entry. Fee sign undocumented: positive = paid, negative = rebate (`REWARD`). `ExecValue` unit ("Transacted volume") assumed to be the quote coin. |
+| DEPOSIT&WITHDRAWAL/1 | `TRANSFER_IN`/NETWORK, `FinalAmount` of `Symbol` at `CompletedTime` | |
+| …/2 P2P | `TRADE`/P2P (buy: fiat out, coin in; sell: reverse) | unknown `P2pSide` → `UNKNOWN` |
+| …/3 fiat | `FIAT_DEPOSIT` / `FIAT_WITHDRAWAL` with `FinalAmount`, `Fee` as FEE leg | |
+| …/4 express (card), …/5 third-party | `TRADE`/CARD or OTC: fiat out = `DepositAmount − Fee`, coin in = `FinalAmount`, fee as FEE leg | assumes `DepositAmount` includes `Fee` |
+| …/6 crypto withdraw | `TRANSFER_OUT`/NETWORK with `Fee` (in `Coin`) as FEE leg | |
+| …/7 NFT | skipped (no documented fields) | raw record kept |
+| EARN/*, BONUS/*, AIRDROP/1 | `REWARD` (EARN / BONUS / AIRDROP) → manual review | airdrop `TransferType` withdrawal → `UNKNOWN` |
+
+### In-app sync
+
+Not supported: ORC has no maintained JS reader — see [ADR-0012](../adr/0012-bybit-orc-in-app-sync.md). The API keeps returning `SOURCE_SYNC_NOT_SUPPORTED` for `BYBIT_EU`.
 
 ## Known gaps
 

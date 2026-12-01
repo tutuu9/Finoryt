@@ -11,3 +11,4 @@ export * from './mexc/sync.js';
 export * from './nbp/rates.js';
 export * from './okx-eu/map.js';
 export * from './okx-eu/preview.js';
+export * from './bybit-eu/map.js';
