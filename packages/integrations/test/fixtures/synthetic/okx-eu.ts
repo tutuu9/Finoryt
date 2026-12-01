@@ -1,6 +1,7 @@
 /**
  * Synthetic OKX EU API records (shape from https://my.okx.com/docs-v5/en/, checked 2026-11-29).
- * Status: confirmed-docs — not yet verified against a real account (FIN-001, #1). All values invented.
+ * Status: verified-file — field shapes checked against a real account's sync on 2026-12-01 (FIN-001, #1).
+ * All values invented.
  */
 const ms = (iso: string): string => String(Date.parse(iso));
 
@@ -14,6 +15,8 @@ export const OKX_FIXTURE = {
     { instType: 'SPOT', instId: 'ETH-EUR', tradeId: 't-3', ordId: 'o-3', billId: 'b-fill-3', subType: '2', side: 'sell', fillPx: '3000', fillSz: '0.01', fee: '0.003', feeCcy: 'EUR', execType: 'M', ts: ms('2026-03-13T09:00:00Z'), fillTime: ms('2026-03-13T09:00:00Z'), tradeQuoteCcy: 'EUR' },
     // system conversion fill: no automatic mapping
     { instType: 'SPOT', instId: 'BTC-EUR', tradeId: 't-4', ordId: '', billId: 'b-fill-4', subType: '236', side: 'buy', fillPx: '95000', fillSz: '0.0001', fee: '0', feeCcy: 'BTC', execType: '', ts: ms('2026-03-14T09:00:00Z'), fillTime: ms('2026-03-14T09:00:00Z'), tradeQuoteCcy: 'EUR' },
+    // real-shape quirk: a buy fill with subType 2, fiat quote, zero fee and the extra fields OKX returns
+    { instType: 'SPOT', instId: 'USDC-PLN', tradeId: 't-6', ordId: 'o-6', billId: 'b-fill-6', clOrdId: '', tag: '', posSide: 'net', subType: '2', side: 'buy', fillPx: '3.7', fillSz: '10.5', fillIdxPx: '3.69', fillPnl: '0', fillPxVol: '', fillPxUsd: '', fillMarkVol: '', fillFwdPx: '', fillMarkPx: '', fee: '0', feeRate: '0', feeCcy: 'PLN', execType: 'T', ts: ms('2026-03-15T10:00:00Z'), fillTime: ms('2026-03-15T10:00:00Z'), tradeQuoteCcy: 'PLN' },
     // malformed: amount as a JSON number
     { instType: 'SPOT', instId: 'BTC-EUR', tradeId: 't-5', ordId: 'o-5', billId: 'b-fill-5', subType: '1', side: 'buy', fillPx: '95000', fillSz: 0.01, fee: '-0.1', feeCcy: 'EUR', ts: ms('2026-03-15T09:00:00Z'), fillTime: ms('2026-03-15T09:00:00Z') },
   ],
@@ -47,5 +50,12 @@ export const OKX_FIXTURE = {
     // blockchain withdrawal fee (covered by withdrawals)
     { billId: 'f-11', ccy: 'BTC', balChg: '-0.0001', bal: '0', type: '221', ts: ms('2026-03-20T12:00:00Z'), notes: '' },
   ],
-  'trading-bills': [{ billId: 'tb-1', ccy: 'EUR', balChg: '-950.005', type: '2', subType: '1', ts: ms('2026-03-10T10:00:00Z') }],
+  'trading-bills': [
+    { billId: 'tb-1', ccy: 'EUR', balChg: '-950.005', type: '2', subType: '1', instType: 'SPOT', instId: 'BTC-EUR', ts: ms('2026-03-10T10:00:00Z') },
+    // transfer from the funding account (no instrument)
+    { billId: 'tb-2', ccy: 'USDC', balChg: '50', type: '1', subType: '11', instType: '', instId: '', ts: ms('2026-03-09T10:00:00Z') },
+    // perpetual futures: closing trade with realized P&L, then a funding fee
+    { billId: 'tb-3', ccy: 'USDC', balChg: '-1.25', pnl: '-1.2', fee: '-0.05', type: '2', subType: '2', instType: 'FUTURES', instId: 'XYZ-USD_UM_XPERP-000001', mgnMode: 'cross', ts: ms('2026-03-21T10:00:00Z') },
+    { billId: 'tb-4', ccy: 'USDC', balChg: '0.0123', pnl: '', fee: '', type: '8', subType: '174', instType: 'FUTURES', instId: 'XYZ-USD_UM_XPERP-000001', mgnMode: 'cross', ts: ms('2026-03-21T16:00:00Z') },
+  ],
 };
