@@ -28,7 +28,8 @@
     "operations": "Operacje →",
     "export": "Eksport CSV",
     "exportSummary": "podsumowanie",
-    "exportDetail": "szczegóły"
+    "exportDetail": "szczegóły",
+    "carryDiscrepancy": "Kwoty kosztów z lat ubiegłych się różnią (Finoryt vs. złożone zeznanie). Sprawdź, którą faktycznie wykazano."
   },
   "review": {
     "title": "Do sprawdzenia",
@@ -41,7 +42,8 @@
     "save": "Zapisz",
     "saved": "Zapisano.",
     "failed": "Nie udało się zapisać",
-    "back": "Wstecz"
+    "back": "Wstecz",
+    "details": "Szczegóły"
   },
   "accounts": {
     "title": "Giełdy i klucze API",
@@ -86,6 +88,70 @@
     "oldest": "Najstarsze",
     "count": "Operacji: {count}",
     "prev": "Poprzednia",
-    "next": "Następna"
+    "next": "Następna",
+    "add": "Operacja ręczna"
+  },
+  "detail": {
+    "back": "Operacje",
+    "notFound": "Nie znaleziono operacji.",
+    "deleted": "Ta ręczna operacja została usunięta.",
+    "date": "Data",
+    "account": "Konto",
+    "note": "Notatka",
+    "legs": "Składniki",
+    "classification": "Historia klasyfikacji",
+    "superseded": "zastąpiona",
+    "current": "aktualna",
+    "byRule": "reguła {rule}",
+    "byUser": "Twoja decyzja",
+    "conversion": "Przeliczenie na PLN (ostatnie obliczenie)",
+    "noConversion": "Nie uwzględniono w ostatnim obliczeniu.",
+    "excluded": "nieuwzględnione",
+    "calculated": "Obliczono {date}",
+    "raw": "Rekordy źródłowe",
+    "resetHint": "Przywróć klasyfikację automatyczną (wymagany powód).",
+    "reason": "Powód",
+    "reset": "Przywróć klasyfikację",
+    "resetDone": "Klasyfikację przywrócono.",
+    "delete": "Usuń ręczną operację",
+    "confirmDelete": "Usunąć tę ręczną operację? Pozostanie w dzienniku zmian.",
+    "failed": "Błąd"
+  },
+  "manual": {
+    "back": "Operacje",
+    "title": "Operacja ręczna",
+    "hint": "Dla operacji, których brakuje w danych z giełd. Uzasadnienie jest wymagane; dokument (faktura, wyciąg) przechowuj u siebie.",
+    "type": "Rodzaj",
+    "types": {
+      "ADJUSTMENT": "Korekta (jawna kwota podatkowa)",
+      "CRYPTO_PAYMENT": "Zapłata kryptowalutą",
+      "TRADE": "Wymiana"
+    },
+    "date": "Data i godzina",
+    "outQty": "Oddane (ilość)",
+    "inQty": "Otrzymane (ilość)",
+    "feeQty": "Prowizja (opcjonalnie)",
+    "lineKind": "Rodzaj kwoty",
+    "amount": "Kwota",
+    "counterValue": "Wartość towarów/usług",
+    "currency": "Waluta",
+    "reason": "Uzasadnienie (źródło, dokument)",
+    "note": "Notatka (opcjonalnie)",
+    "save": "Zapisz",
+    "failed": "Nie udało się zapisać"
+  },
+  "carry": {
+    "title": "Nadwyżka kosztów z {year}",
+    "hint": "Poz. „koszty z lat ubiegłych”: użyj kwoty z faktycznie złożonego zeznania za poprzedni rok. Wybierz jedną.",
+    "discrepancy": "Kwoty się różnią — sprawdź, którą wykazano w zeznaniu.",
+    "origin": {
+      "FINORYT_SNAPSHOT": "obliczenie Finoryt",
+      "MANUAL_FILED_RETURN": "złożone zeznanie"
+    },
+    "useSnapshot": "Użyj wartości Finoryt ({amount})",
+    "amount": "Kwota ze złożonego zeznania (PLN)",
+    "evidence": "Dowód (np. PIT-38 złożony …, numer UPO)",
+    "add": "Dodaj i wybierz",
+    "failed": "Błąd"
   }
 }

@@ -9,6 +9,7 @@ import type { FetchLike } from '@finoryt/integrations';
 import { toTaxEntries, type Classification, type LedgerEvent } from '@finoryt/ledger';
 import { calculatePit38Crypto, ruleSetForYear, type CalculationInput, type CalculationResult, type CarryForwardCandidate } from '@finoryt/tax-engine';
 import { canonicalJson } from '@finoryt/shared';
+import { CARRY_FORWARD_AUDIT } from './carry-forward.js';
 import { RatesRepository } from './rates.repository.js';
 import { toClassification, toLedgerEvent } from '../events/ledger-rows.js';
 
@@ -141,12 +142,14 @@ export class CalculationService {
   }
 
   private async isStale(userId: string, taxYear: number, since: Date): Promise<boolean> {
-    const [events, classifications, carry] = await Promise.all([
+    const [events, classifications, carry, carryChanges] = await Promise.all([
       this.prisma.ledgerEvent.count({ where: { userId, localDate: yearRange(taxYear), createdAt: { gt: since } } }),
       this.prisma.classification.count({ where: { event: { userId, localDate: yearRange(taxYear) }, OR: [{ createdAt: { gt: since } }, { supersededAt: { gt: since } }] } }),
       this.prisma.carryForward.count({ where: { userId, fromYear: taxYear - 1, createdAt: { gt: since } } }),
+      // Selecting another candidate does not create a row; the audit entry records the change.
+      this.prisma.auditLog.count({ where: { userId, action: CARRY_FORWARD_AUDIT, entityId: String(taxYear), at: { gt: since } } }),
     ]);
-    return events + classifications + carry > 0;
+    return events + classifications + carry + carryChanges > 0;
   }
 
   private view(s: { id: string; taxYear: number; status: string; ruleSetId: string | null; engineVersion: string; inputHash: string; createdAt: Date; result: unknown }, stale: boolean, warnings: string[]): SnapshotView {
