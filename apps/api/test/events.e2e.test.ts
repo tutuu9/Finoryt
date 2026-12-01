@@ -36,9 +36,9 @@ describe.skipIf(!dockerAvailable)('operations and review', { timeout: 180_000 },
 
   it('review queue lists only operations needing a decision, grouped by rule', async () => {
     const queue = (await h.agent.get('/api/v1/review').expect(200)).body;
-    expect(queue.total).toBe(7);
+    expect(queue.total).toBe(10);
     expect(queue.items.every((e: { classification: { reviewStatus: string } }) => e.classification.reviewStatus === 'NEEDS_REVIEW')).toBe(true);
-    expect(Object.values(queue.byRule as Record<string, number>).reduce((a, b) => a + b, 0)).toBe(7);
+    expect(Object.values(queue.byRule as Record<string, number>).reduce((a, b) => a + b, 0)).toBe(10);
   });
 
   it('detail shows legs, raw records and classification history', async () => {
@@ -64,7 +64,7 @@ describe.skipIf(!dockerAvailable)('operations and review', { timeout: 180_000 },
       .expect(200)).body;
     expect(done.classification).toMatchObject({ kind: 'VC_BUY', reviewStatus: 'MANUAL' });
     expect(done.classificationHistory.map((c: { reviewStatus: string; supersededAt: string | null }) => [c.reviewStatus, c.supersededAt === null])).toEqual([['NEEDS_REVIEW', false], ['MANUAL', true]]);
-    expect((await h.agent.get('/api/v1/review').expect(200)).body.total).toBe(6);
+    expect((await h.agent.get('/api/v1/review').expect(200)).body.total).toBe(9);
 
     const audit = await h.prisma.auditLog.findFirstOrThrow({ where: { userId: h.userId, action: 'classification.manual', entityId: p2pId() } });
     expect(audit.before).toMatchObject({ reviewStatus: 'NEEDS_REVIEW' });

@@ -10,12 +10,15 @@
  * | Crypto deposits      | deposits            | funding-bills type 1                                 |
  * | Crypto withdrawals   | withdrawals (+fee)  | funding-bills types 2, 13, 221, 222                  |
  * | Rewards / P2P / misc | funding-bills       | —                                                    |
+ * | Derivatives P&L      | trading-bills       | — (FUTURES/SWAP/OPTION/MARGIN bills → review)        |
  * Internal moves between own OKX accounts (funding↔trading, earn subscription/redemption) create no event.
+ * Verified on a real account (2026-12-01): fill `subType` does not encode the direction (a buy fill came
+ * with subType 2), so the direction is taken from `side` only.
  */
 import { Dec, parseDecimal } from '@finoryt/shared';
 import { assignIdempotencyKeys, FIAT_CURRENCIES, type Channel, type EventType, type Leg, type LedgerEvent, type RawRecord } from '@finoryt/ledger';
 
-export const OKX_MAPPER_VERSION = '0.1.0';
+export const OKX_MAPPER_VERSION = '0.2.0';
 
 type Row = Record<string, unknown>;
 
@@ -72,6 +75,9 @@ const BILL_REWARD = new Set([
 const BILL_P2P = new Set(['116', '117', '118']);
 /** Convert-like bills: one bill per currency, paired by timestamp. */
 const BILL_CONVERT = new Set(['200', '272', '273']);
+
+/** Trading-account bills of these instrument types are derivative P&L, not spot trades. */
+const DERIVATIVE_INST_TYPES = new Set(['FUTURES', 'SWAP', 'OPTION', 'MARGIN']);
 
 class MapError extends Error {}
 
@@ -167,7 +173,8 @@ export function mapOkxEu(accountId: string, datasets: OkxDatasets): OkxMapResult
       const subType = text(row, 'subType');
       const at = instant(row, typeof row.fillTime === 'string' && row.fillTime !== '' ? 'fillTime' : 'ts');
 
-      if (!((subType === '1' && side === 'buy') || (subType === '2' && side === 'sell'))) {
+      // subType 1/2 = ordinary trade; real data showed subType 2 on a buy, so `side` decides the direction.
+      if ((subType !== '1' && subType !== '2') || (side !== 'buy' && side !== 'sell')) {
         events.push(event(key, 'UNKNOWN', at, [], 'SPOT', `Fill with subType ${subType} (${side}) needs review.`));
         return;
       }
@@ -297,7 +304,27 @@ export function mapOkxEu(accountId: string, datasets: OkxDatasets): OkxMapResult
   }
 
   // ---- trading bills: reconciliation only ------------------------------------------------------
-  raw('trading-bills').forEach(() => skip('trading-bills: kept for reconciliation (trades come from spot-fills)'));
+  // Derivative bills (futures/perpetual P&L, funding fees, liquidations) have no other source: never drop them.
+  for (const { row, key } of raw('trading-bills')) {
+    guard('trading-bills', key, () => {
+      const instType = typeof row.instType === 'string' ? row.instType : '';
+      if (!DERIVATIVE_INST_TYPES.has(instType)) return skip('trading-bills: kept for reconciliation (trades come from spot-fills)');
+      const change = decimal(row, 'balChg');
+      if (change.isZero()) return skip('trading-bills: derivative bill with zero balance change');
+      const type = text(row, 'type');
+      const subType = typeof row.subType === 'string' ? row.subType : '';
+      events.push(
+        event(
+          key,
+          'UNKNOWN',
+          instant(row, 'ts'),
+          [{ role: change.isNegative() ? 'OUT' : 'IN', asset: asset(text(row, 'ccy')), quantity: str(change) }],
+          undefined,
+          `OKX ${instType} bill (type ${type}, subType ${subType}): derivative P&L, funding fee or fee — not calculated automatically; review its tax treatment.`,
+        ),
+      );
+    });
+  }
 
   events.sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : a.id < b.id ? -1 : 1));
   return { rawRecords, events, skipped, issues };

@@ -29,7 +29,7 @@ describe.skipIf(!dockerAvailable)('bot services', { timeout: 180_000 }, () => {
     const snap = await services.recalculate(h.userId, 2026);
     expect('error' in snap).toBe(false);
     expect((await services.summary(h.userId, 2026))?.result.fields?.revenue).toBe('2167.50');
-    expect(await services.reviewCount(h.userId, 2026)).toBe(7);
+    expect(await services.reviewCount(h.userId, 2026)).toBe(10);
     expect(await services.recalculate(h.userId, 2027)).toEqual({ error: 'UNSUPPORTED_YEAR' });
   });
 
