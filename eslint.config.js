@@ -7,7 +7,7 @@ const frameworkImport =
 const frameworkImportMessage = 'Domain packages must not import NestJS, Prisma, or Next.js. See ADR-0001.';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', 'packages/database/src/generated/**', '**/.next/**', '**/next-env.d.ts'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', 'packages/database/src/generated/**', '**/.next/**', '.claude/**', '**/next-env.d.ts'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
