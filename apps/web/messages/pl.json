@@ -3,6 +3,13 @@
     "title": "Finoryt — PIT-38",
     "loading": "Ładowanie…",
     "language": "Język",
+    "locales": { "pl": "Polski", "en": "English" },
+    "theme": {
+      "label": "Motyw",
+      "system": "Systemowy",
+      "light": "Jasny",
+      "dark": "Ciemny"
+    },
     "signOut": "Wyloguj"
   },
   "login": {
