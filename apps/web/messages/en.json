@@ -86,6 +86,7 @@
   },
   "calendar": {
     "title": "Deadlines",
+    "downloadIcs": "Download calendar (.ics)",
     "DOWNLOAD_STATEMENTS": "Download annual statements",
     "FILING_OPENS": "PIT-38 filing opens",
     "REVIEW_OPERATIONS": "Review operations",
