@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Get, HttpCode, Inject, Injectable, Module, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Post, Query, Res, UnprocessableEntityException, type DynamicModule } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Injectable, Module, NotFoundException, Param, ParseIntPipe, ParseUUIDPipe, Post, Query, Res, UnprocessableEntityException, type DynamicModule } from '@nestjs/common';
 import type { Response } from 'express';
 import { buildExport } from './export.js';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -7,6 +7,7 @@ import type { FetchLike } from '@finoryt/integrations';
 import { PRISMA } from '../database.module.js';
 import { CurrentUser } from '../auth/session.guard.js';
 import type { SessionUser } from '../auth/auth.service.js';
+import { CarryForwardService } from './carry-forward.js';
 import { CalculationError, CalculationService, type SnapshotView } from './calculation.service.js';
 
 /** Injectable for tests (fake NBP); defaults to the global fetch against api.nbp.pl. */
@@ -21,12 +22,14 @@ function year(value: number): number {
 @Injectable()
 export class TaxService {
   private readonly calc: CalculationService;
+  readonly carry: CarryForwardService;
   constructor(
     @Inject(PRISMA) readonly prisma: PrismaClient,
     @Inject(NBP_FETCH) nbpFetch: FetchLike | null,
     @Inject(TODAY) today: (() => string) | null,
   ) {
     this.calc = new CalculationService(prisma, nbpFetch ?? undefined, today ?? undefined);
+    this.carry = new CarryForwardService(prisma);
   }
 
   async calculate(userId: string, taxYear: number): Promise<SnapshotView> {
@@ -80,6 +83,19 @@ export class TaxController {
   @ApiOperation({ summary: 'Latest snapshot: PIT-38 fields, explanations, blockers, stale flag' })
   summary(@CurrentUser() user: SessionUser, @Param('year', ParseIntPipe) taxYear: number): Promise<SnapshotView> {
     return this.tax.latest(user.id, taxYear);
+  }
+
+  @Get('tax-years/:year/carry-forward')
+  @ApiOperation({ summary: 'Carry-forward candidates from the previous year (snapshot value, filed-return value), selection and discrepancy' })
+  carryForward(@CurrentUser() user: SessionUser, @Param('year', ParseIntPipe) taxYear: number) {
+    return this.tax.carry.get(user.id, year(taxYear));
+  }
+
+  @Post('tax-years/:year/carry-forward')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Add a filed-return value with evidence (action=manual), take the Finoryt value (action=snapshot) or select a candidate (action=select)' })
+  changeCarryForward(@CurrentUser() user: SessionUser, @Param('year', ParseIntPipe) taxYear: number, @Body() body: unknown) {
+    return this.tax.carry.change(user.id, year(taxYear), body);
   }
 
   @Get('tax-years/:year/snapshots')

@@ -9,6 +9,8 @@ export interface EventRow {
   occurredAt: Date;
   rawKeys: string[];
   note: string | null;
+  counterValueAmount?: { toFixed(): string } | null;
+  counterValueCurrency?: string | null;
   account: { source: LedgerEvent['source'] };
   legs: { role: 'IN' | 'OUT' | 'FEE'; asset: string; quantity: { toFixed(): string } }[];
 }
@@ -22,7 +24,7 @@ export interface ClassificationRow {
   lines: unknown;
 }
 
-export function toLedgerEvent(row: EventRow): LedgerEvent {
+export function toLedgerEvent(row: EventRow, adjustment?: LedgerEvent['adjustment']): LedgerEvent {
   return {
     id: row.id,
     source: row.account.source,
@@ -33,6 +35,8 @@ export function toLedgerEvent(row: EventRow): LedgerEvent {
     legs: row.legs.map((l) => ({ role: l.role, asset: l.asset, quantity: l.quantity.toFixed() })),
     rawKeys: row.rawKeys,
     ...(row.note && { note: row.note }),
+    ...(row.counterValueAmount && row.counterValueCurrency && { counterValue: { amount: row.counterValueAmount.toFixed(), currency: row.counterValueCurrency } }),
+    ...(adjustment && { adjustment }),
   };
 }
 

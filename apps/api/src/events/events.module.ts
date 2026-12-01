@@ -8,6 +8,7 @@ import {
   Body,
   ConflictException,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Inject,
@@ -27,6 +28,7 @@ import { PRISMA } from '../database.module.js';
 import { CurrentUser } from '../auth/session.guard.js';
 import type { SessionUser } from '../auth/auth.service.js';
 import { toLedgerEvent } from './ledger-rows.js';
+import { adjustmentFromPayload, createManualEvent, ManualEventBody } from './manual.js';
 
 const EVENT_TYPES = ['TRADE', 'TRANSFER_IN', 'TRANSFER_OUT', 'FIAT_DEPOSIT', 'FIAT_WITHDRAWAL', 'CRYPTO_PAYMENT', 'REWARD', 'FEE', 'ADJUSTMENT', 'UNKNOWN'] as const;
 const DECIMAL = /^\d+(\.\d+)?$/;
@@ -87,6 +89,7 @@ export interface EventSummary {
   source: string;
   type: string;
   channel: string | null;
+  status: string;
   occurredAt: string;
   localDate: string;
   legs: { role: string; asset: string; quantity: string }[];
@@ -114,6 +117,7 @@ export class EventsService {
       source: row.account.source,
       type: row.type,
       channel: row.channel,
+      status: row.status,
       occurredAt: row.occurredAt.toISOString(),
       localDate: row.localDate.toISOString().slice(0, 10),
       legs: row.legs.map((l) => ({ role: l.role, asset: l.asset, quantity: l.quantity.toFixed() })),
@@ -236,9 +240,29 @@ export class EventsService {
   async reset(userId: string, eventId: string, body: unknown) {
     const { reason } = parse(ResetBody, body);
     const row = await this.ownedRow(userId, eventId);
-    const auto = classifyEvent(toLedgerEvent(row), { assets: this.assets });
+    const raw = row.type === 'ADJUSTMENT' ? await this.prisma.rawRecord.findFirst({ where: { userId, accountId: row.accountId, dataset: 'manual', idempotencyKey: { in: row.rawKeys } } }) : null;
+    const auto = classifyEvent(toLedgerEvent(row, raw ? adjustmentFromPayload(raw.payload) : undefined), { assets: this.assets });
     await this.replaceClassification(userId, eventId, { ...auto, reasons: [...auto.reasons, `Reset by user: ${reason}`] }, 'classification.reset');
     return this.detail(userId, eventId);
+  }
+
+  /** Manual operation (#33) with a mandatory justification; classified by the ledger rules. */
+  async createManual(userId: string, body: unknown) {
+    const id = await createManualEvent(this.prisma, this.assets, userId, parse(ManualEventBody, body));
+    return this.detail(userId, id);
+  }
+
+  /** Removes a mistaken manual entry (soft delete, audited). Imported operations cannot be deleted. */
+  async deleteManual(userId: string, eventId: string, body: unknown) {
+    const { reason } = parse(ResetBody, body);
+    const row = await this.ownedRow(userId, eventId);
+    if (row.channel !== 'MANUAL' || row.status !== 'ACTIVE') throw new ConflictException({ code: 'NOT_A_MANUAL_EVENT', detail: 'Only active manual operations can be deleted.' });
+    await this.prisma.$transaction([
+      this.prisma.ledgerEvent.update({ where: { id: eventId }, data: { status: 'DELETED' } }),
+      // Re-stamp the current classification so the year's calculation is flagged stale.
+      this.prisma.classification.updateMany({ where: { eventId, supersededAt: null }, data: { supersededAt: new Date() } }),
+      this.prisma.auditLog.create({ data: { userId, actor: userId, action: 'event.manual.deleted', entity: 'ledgerEvent', entityId: eventId, after: { reason } } }),
+    ]);
   }
 }
 
@@ -257,6 +281,20 @@ export class EventsController {
   @ApiOperation({ summary: 'Review queue: operations whose classification needs a decision' })
   review(@CurrentUser() user: SessionUser, @Query() query: Record<string, string>) {
     return this.events.reviewQueue(user.id, query);
+  }
+
+  @Post('events/manual')
+  @HttpCode(201)
+  @ApiOperation({ summary: 'Create a manual operation (ADJUSTMENT, CRYPTO_PAYMENT, TRADE) with a mandatory justification' })
+  createManual(@CurrentUser() user: SessionUser, @Body() body: unknown) {
+    return this.events.createManual(user.id, body);
+  }
+
+  @Delete('events/:id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete a manual operation (soft delete with a reason, audited)' })
+  async deleteManual(@CurrentUser() user: SessionUser, @Param('id') id: string, @Body() body: unknown): Promise<void> {
+    await this.events.deleteManual(user.id, id, body);
   }
 
   @Get('events/:id')

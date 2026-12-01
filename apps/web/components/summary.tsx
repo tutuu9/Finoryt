@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { CarryForward } from './carry-forward';
 import { api, ApiError, formatPln, post, type Field, type Snapshot } from '@/lib/api';
 
 const FIELDS: Field[] = ['revenue', 'costsYear', 'costsPrior', 'income', 'excessCosts', 'taxDue'];
@@ -63,9 +64,13 @@ export function Summary({ year }: { year: number }) {
               <ul className="mt-2 list-disc pl-5">{r.blockers.slice(0, 20).map((b, i) => <li key={i}>{b.message}</li>)}</ul>
             </details>
           )}
+          {(r.warnings ?? []).length > 0 && (
+            <ul className="rounded-xl bg-[var(--card)] p-3 text-sm text-amber-600">{r.warnings!.map((w, i) => <li key={i}>{w.code === 'CARRY_FORWARD_DISCREPANCY' ? t('carryDiscrepancy') : w.message}</li>)}</ul>
+          )}
           <p className="text-xs text-[var(--muted)]">{t('calculated', { date: new Date(snapshot.createdAt).toLocaleString(locale) })}</p>
         </>
       )}
+      <CarryForward year={year} onChange={() => void load()} />
       <div className="flex items-center justify-between rounded-xl bg-[var(--card)] p-3">
         <span>{t('review', { count: review })}</span>
         {review > 0 && <Link href={`/review?year=${year}`} className="text-[var(--accent)]">{t('openReview')} →</Link>}
