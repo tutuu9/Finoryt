@@ -22,8 +22,8 @@ Finoryt is an open-source, self-hosted assistant for preparing the **virtual cur
 
 | Tax year | Form | Status |
 |---|---|---|
-| 2025 | PIT-38(18) | Reference year — field numbers verified against the official MF brochure |
-| 2026 | not yet published | Primary target — provisional mapping until MF publishes the form |
+| 2025 | PIT-38(18) | Reference year — field numbers and labels verified against the official form |
+| 2026 | PIT-38(18) | Primary target — Finoryt rule set is provisional |
 | 2027 | — | Rule-set versioning designed for it; no rules yet |
 
 Details: [docs/tax/pit-38-fields.md](docs/tax/pit-38-fields.md).

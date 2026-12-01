@@ -53,10 +53,12 @@ Not deductible (S1): financing costs (loans, credit), costs of crypto↔crypto e
 
 ## R4. Annual calculation (art. 30b ust. 1a, 5a–5d)
 
+The field numbers below are for tax year 2025. The source field for prior costs depends on the previous year's form version. [Carry-forward by tax year](pit-38-fields.md#carry-forward-by-tax-year)
+
 ```text
 revenue_year         = Σ disposal revenue in PLN                       (poz. 36)
 costs_year           = Σ deductible costs incurred in the year in PLN  (poz. 37)
-costs_prior          = previous year's poz. 40 (carry-forward)          (poz. 38)
+costs_prior          = previous year's excess costs (carry-forward)    (poz. 38)
 income               = max(0, revenue − (costs_year + costs_prior))    (poz. 39)
 excess_costs         = max(0, (costs_year + costs_prior) − revenue)    (poz. 40)
 tax_base             = round_to_full_zloty(income)                     (poz. 41)
