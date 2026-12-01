@@ -104,9 +104,9 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
 
     const run = await waitForRun(queued.body.id);
     expect(run.status).toBe('PARTIAL'); // the fixture contains one malformed fill on purpose
-    expect(run.stats).toMatchObject({ rawFetched: 23, rawInserted: 23, rawDuplicates: 0, issues: { 'spot-fills: fillSz is a JSON number; expected a string': 1 } });
+    expect(run.stats).toMatchObject({ rawFetched: 27, rawInserted: 27, rawDuplicates: 0, issues: { 'spot-fills: fillSz is a JSON number; expected a string': 1 } });
 
-    expect(await prisma.rawRecord.count({ where: { accountId } })).toBe(23);
+    expect(await prisma.rawRecord.count({ where: { accountId } })).toBe(27);
     const events = await prisma.ledgerEvent.findMany({ where: { accountId }, include: { legs: true, classifications: true } });
     expect(events.length).toBe(run.stats.eventsInserted);
     expect(events.every((e) => e.classifications.length === 1)).toBe(true);
@@ -122,7 +122,7 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
     const before = { raw: await prisma.rawRecord.count(), events: await prisma.ledgerEvent.count(), legs: await prisma.eventLeg.count(), cls: await prisma.classification.count() };
     const queued = await agent.post(`/api/v1/accounts/${accountId}/sync`).set('Origin', TEST_ORIGIN).expect(202);
     const run = await waitForRun(queued.body.id);
-    expect(run.stats).toMatchObject({ rawFetched: 23, rawInserted: 0, rawDuplicates: 23, eventsInserted: 0 });
+    expect(run.stats).toMatchObject({ rawFetched: 27, rawInserted: 0, rawDuplicates: 27, eventsInserted: 0 });
     expect({ raw: await prisma.rawRecord.count(), events: await prisma.ledgerEvent.count(), legs: await prisma.eventLeg.count(), cls: await prisma.classification.count() }).toEqual(before);
   });
 
@@ -143,7 +143,7 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
     const runs = (await agent.get(`/api/v1/accounts/${accountId}/sync-runs`).expect(200)).body;
     expect(runs.length).toBe(3);
     const coverage = (await agent.get(`/api/v1/accounts/${accountId}/coverage`).expect(200)).body;
-    expect(coverage.datasets.find((d: { name: string }) => d.name === 'spot-fills')).toMatchObject({ records: 5, from: '2026-03-10T10:00:00.120Z', historyLimit: expect.stringContaining('3 months') });
+    expect(coverage.datasets.find((d: { name: string }) => d.name === 'spot-fills')).toMatchObject({ records: 6, from: '2026-03-10T10:00:00.120Z', historyLimit: expect.stringContaining('3 months') });
     expect(coverage.limitations.join(' ')).toContain('okx-archive');
 
     await app.get(AuthService).createUserWithPassword({ email: 'other-sync@example.test', name: 'O', password: 'synthetic other password 3' });

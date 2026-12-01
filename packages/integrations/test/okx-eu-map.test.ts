@@ -44,6 +44,24 @@ describe('mapOkxEu', () => {
     expect(result.issues).toEqual([{ dataset: 'spot-fills', rawKey: 'ext:spot-fills:b-fill-5', message: 'fillSz is a JSON number; expected a string' }]);
   });
 
+  it('fill direction comes from side, not subType (real-account quirk: buy with subType 2)', () => {
+    expect(byRaw('ext:spot-fills:b-fill-6')).toMatchObject({
+      type: 'TRADE',
+      channel: 'SPOT',
+      legs: [
+        { role: 'OUT', asset: 'PLN', quantity: '38.85' },
+        { role: 'IN', asset: 'USDC', quantity: '10.5' },
+      ],
+    });
+  });
+
+  it('derivative trading bills go to review instead of being dropped', () => {
+    expect(byRaw('ext:trading-bills:tb-2')).toBeUndefined();
+    expect(byRaw('ext:trading-bills:tb-3')).toMatchObject({ type: 'UNKNOWN', legs: [{ role: 'OUT', asset: 'USDC', quantity: '1.25' }] });
+    expect(byRaw('ext:trading-bills:tb-4')).toMatchObject({ type: 'UNKNOWN', legs: [{ role: 'IN', asset: 'USDC', quantity: '0.0123' }] });
+    expect(byRaw('ext:trading-bills:tb-4')?.note).toContain('FUTURES');
+  });
+
   it('convert: only fully filled trades', () => {
     expect(byRaw('ext:convert-history:c-1')?.legs).toEqual([
       { role: 'OUT', asset: 'EUR', quantity: '300' },
@@ -70,7 +88,7 @@ describe('mapOkxEu', () => {
       'funding-bills: type 221 covered by deposit/withdrawal history': 1,
       'funding-bills: type 130 internal move between own accounts': 1,
       'funding-bills: convert bill covered by convert history': 2,
-      'trading-bills: kept for reconciliation (trades come from spot-fills)': 1,
+      'trading-bills: kept for reconciliation (trades come from spot-fills)': 2,
       'convert-history: not fullyFilled': 1,
       'deposits: state 0 (not credited)': 1,
       'withdrawals: state -1 (not successful)': 1,
@@ -97,7 +115,8 @@ describe('mapOkxEu', () => {
     // costs: 950.005×4.25=4037.52, fee 0.48×4.25=2.04, convert 300×4.25=1275.00, bill-pair 150×4.25=637.50
     expect(r.fields).toMatchObject({ revenue: '2167.50', costsYear: '5952.06', income: '0.00', excessCosts: '3784.56' });
     expect(r.status).toBe('PRELIMINARY');
-    // review: crypto fee on the buy, rebate, airdrop, P2P, subtype 236, unpaired and unknown bills
-    expect(reviewEventIds).toHaveLength(7);
+    // review: crypto fee on the buy, rebate, airdrop, P2P, subtype 236, unpaired and unknown bills,
+    // the USDC buy (asset not yet qualified) and two futures bills
+    expect(reviewEventIds).toHaveLength(10);
   });
 });

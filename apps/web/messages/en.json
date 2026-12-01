@@ -45,7 +45,8 @@
     "operations": "Operations →",
     "export": "CSV export",
     "exportSummary": "summary",
-    "exportDetail": "detail"
+    "exportDetail": "detail",
+    "carryDiscrepancy": "The carry-forward amounts from the previous year differ (Finoryt vs. filed return). Check which one you actually filed."
   },
   "review": {
     "title": "To review",
@@ -58,7 +59,8 @@
     "save": "Save",
     "saved": "Saved.",
     "failed": "Could not save",
-    "back": "Back"
+    "back": "Back",
+    "details": "Details"
   },
   "accounts": {
     "title": "Exchanges and API keys",
@@ -103,6 +105,70 @@
     "oldest": "Oldest",
     "count": "Operations: {count}",
     "prev": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "add": "Manual operation"
+  },
+  "detail": {
+    "back": "Operations",
+    "notFound": "Operation not found.",
+    "deleted": "This manual operation was deleted.",
+    "date": "Date",
+    "account": "Account",
+    "note": "Note",
+    "legs": "Legs",
+    "classification": "Classification history",
+    "superseded": "superseded",
+    "current": "current",
+    "byRule": "rule {rule}",
+    "byUser": "your decision",
+    "conversion": "PLN conversion (last calculation)",
+    "noConversion": "Not included in the last calculation.",
+    "excluded": "not included",
+    "calculated": "Calculated {date}",
+    "raw": "Source records",
+    "resetHint": "Return to the automatic classification (a reason is required).",
+    "reason": "Reason",
+    "reset": "Reset classification",
+    "resetDone": "Classification reset.",
+    "delete": "Delete manual operation",
+    "confirmDelete": "Delete this manual operation? It stays in the audit log.",
+    "failed": "Failed"
+  },
+  "manual": {
+    "back": "Operations",
+    "title": "Manual operation",
+    "hint": "For operations missing from exchange data. A justification is required; keep the supporting document (invoice, statement) yourself.",
+    "type": "Type",
+    "types": {
+      "ADJUSTMENT": "Adjustment (explicit tax amount)",
+      "CRYPTO_PAYMENT": "Payment with crypto",
+      "TRADE": "Trade"
+    },
+    "date": "Date and time",
+    "outQty": "Given (quantity)",
+    "inQty": "Received (quantity)",
+    "feeQty": "Fee (optional)",
+    "lineKind": "Amount type",
+    "amount": "Amount",
+    "counterValue": "Value of goods/services",
+    "currency": "Currency",
+    "reason": "Justification (source, document)",
+    "note": "Note (optional)",
+    "save": "Save",
+    "failed": "Could not save"
+  },
+  "carry": {
+    "title": "Excess costs carried from {year}",
+    "hint": "Field \"koszty z lat ubiegłych\": use the amount from the return you actually filed for the previous year. Choose one.",
+    "discrepancy": "The amounts differ — check which one you filed.",
+    "origin": {
+      "FINORYT_SNAPSHOT": "Finoryt calculation",
+      "MANUAL_FILED_RETURN": "filed return"
+    },
+    "useSnapshot": "Use the Finoryt value ({amount})",
+    "amount": "Amount from the filed return (PLN)",
+    "evidence": "Evidence (e.g. PIT-38 filed on …, UPO number)",
+    "add": "Add and select",
+    "failed": "Failed"
   }
 }

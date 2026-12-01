@@ -67,6 +67,7 @@ export function Review({ year }: { year: number }) {
             <span className="text-[var(--muted)]">{e.occurredAt.slice(0, 10)} · {e.accountLabel}</span>
           </div>
           <p className="text-sm tabular-nums">{e.legs.map((l) => `${l.role} ${l.quantity} ${l.asset}`).join(' · ')}</p>
+          <Link href={`/operations/detail?id=${encodeURIComponent(e.id)}`} className="text-xs text-[var(--accent)]">{t('details')} →</Link>
           <ul className="list-disc pl-5 text-xs text-[var(--muted)]">{e.classification?.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
           <Decision event={e} onDone={load} />
         </article>

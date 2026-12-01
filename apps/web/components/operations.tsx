@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { api, type EventSummary } from '@/lib/api';
 
-const TYPES = ['', 'TRADE', 'TRANSFER_IN', 'TRANSFER_OUT', 'FIAT_DEPOSIT', 'FIAT_WITHDRAWAL', 'CRYPTO_PAYMENT', 'REWARD', 'UNKNOWN'];
+const TYPES = ['', 'TRADE', 'TRANSFER_IN', 'TRANSFER_OUT', 'FIAT_DEPOSIT', 'FIAT_WITHDRAWAL', 'CRYPTO_PAYMENT', 'REWARD', 'ADJUSTMENT', 'UNKNOWN'];
 const REVIEW = ['', 'NEEDS_REVIEW', 'AUTO', 'MANUAL'];
 const PAGE = 50;
 const field = 'rounded-md bg-transparent p-2 ring-1 ring-[var(--muted)]/30';
@@ -36,7 +36,10 @@ export function Operations({ year }: { year: number }) {
   return (
     <section className="space-y-3">
       <Link href={`/?year=${year}`} className="text-sm text-[var(--accent)]">← PIT-38</Link>
-      <h1 className="text-xl font-semibold">{t('title', { year })}</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">{t('title', { year })}</h1>
+        <Link href="/operations/new" className="text-sm text-[var(--accent)]">+ {t('add')}</Link>
+      </div>
       <div className="grid grid-cols-2 gap-2 text-sm">
         <select className={field} value={filters.type} onChange={(e) => set({ type: e.target.value })} aria-label={t('type')}>
           {TYPES.map((v) => <option key={v} value={v}>{v || t('allTypes')}</option>)}
@@ -53,13 +56,15 @@ export function Operations({ year }: { year: number }) {
       <p className="text-sm text-[var(--muted)]">{t('count', { count: data?.total ?? 0 })}</p>
       <ul className="space-y-2">
         {data?.items.map((e) => (
-          <li key={e.id} className="rounded-xl bg-[var(--card)] p-3 text-sm">
+          <li key={e.id}>
+            <Link href={`/operations/detail?id=${encodeURIComponent(e.id)}`} className="block rounded-xl bg-[var(--card)] p-3 text-sm">
             <div className="flex justify-between gap-2">
               <span className="font-medium">{e.type}{e.channel ? ` · ${e.channel}` : ''}</span>
               <span className="text-[var(--muted)]">{new Date(e.occurredAt).toLocaleString(locale)}</span>
             </div>
             <p className="tabular-nums">{e.legs.map((l) => `${l.role} ${l.quantity} ${l.asset}`).join(' · ')}</p>
             <p className="text-xs text-[var(--muted)]">{e.accountLabel} · {e.classification ? `${e.classification.kind} (${e.classification.reviewStatus})` : '—'}</p>
+            </Link>
           </li>
         ))}
       </ul>

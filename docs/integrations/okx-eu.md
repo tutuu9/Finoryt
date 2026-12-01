@@ -33,25 +33,36 @@ Checked 2026-11-29. Real export: **pending file verification**.
 - `GET /api/v5/account/config` → `perm` (e.g. `read_only` or `read_only,withdraw,trade`) — `finoryt-sync` aborts unless exactly `read_only`.
 - Signature: prehash `timestamp + METHOD + requestPath(incl. query) + body`, HMAC-SHA256, Base64; timestamp ISO-8601 UTC ms (±30 s; clock is aligned via `/api/v5/public/time`).
 
-## API mapping (implemented: `packages/integrations/src/okx-eu/map.ts`, mapper 0.1.0)
+## API mapping (implemented: `packages/integrations/src/okx-eu/map.ts`, mapper 0.2.0)
 
-Status: **confirmed-docs** — built from documented fields; not yet verified on a real account (FIN-001, #1).
+Status: **verified-file** — field shapes and bill types checked against a real account's API sync on 2026-12-01 (FIN-001, #1; only the counts-only `structure.json`/`preview-summary.json` were inspected, no values copied).
+
+Findings from the real-account check (2026-12-01):
+
+- `fills-history` `subType` does not encode the direction: a spot **buy** came with `subType` 2. The mapper now takes the direction from `side` and treats `subType` 1/2 only as "ordinary trade".
+- Fills carry extra fields not listed in the original notes (`fillIdxPx`, `fillPnl`, `feeRate`, `posSide`, `fillMarkPx`, `fillPxVol`, `fillPxUsd`, `fillMarkVol`, `fillFwdPx`, `clOrdId`, `tag`); a zero fee is `"0"`.
+- Withdrawal `amt` **excludes** the network fee: the funding-bill debit (type 2) equals `amt + fee` for every withdrawal checked. The `FEE` leg assumption holds.
+- `withdrawal-history` `wdId` is numeric-string; `from` is the sender id, `to` the address.
+- The trading account also holds **perpetual futures** bills (`instType` FUTURES, bill type 2 trades with `pnl`/`fee`, type 8 funding fees with subTypes 173/174). These have no other source; they are now mapped to `UNKNOWN` events (review) instead of being skipped. Tax treatment of crypto derivatives is not automated.
+- Fiat (PLN) top-ups appear only as funding bill type 1, not in `deposit-history`; they are skipped as before (a fiat deposit is not a taxable event, the PLN cost comes from the fill).
+- Funding bill types 326/327 appeared with a zero balance change (skipped as such); their meaning is not documented.
 
 Each operation has exactly one source dataset; the same operation in other datasets is skipped (counted in `skipped`):
 
 | Operation | Source dataset | Event | Skipped elsewhere |
 |---|---|---|---|
-| Spot trade | `spot-fills` (subType 1 buy / 2 sell) | `TRADE/SPOT`: OUT = quote `fillSz × fillPx` (buy) or base `fillSz` (sell); IN = the other side, **gross**; `FEE` leg = absolute value of `fee` in `feeCcy` when `fee` < 0 | `trading-bills` (reconciliation only) |
+| Spot trade | `spot-fills` (subType 1/2, direction from `side`) | `TRADE/SPOT`: OUT = quote `fillSz × fillPx` (buy) or base `fillSz` (sell); IN = the other side, **gross**; `FEE` leg = absolute value of `fee` in `feeCcy` when `fee` < 0 | `trading-bills` (reconciliation only) |
 | Fee rebate (`fee` > 0) | `spot-fills` | separate `REWARD/BONUS` → review | — |
 | Other fill subtypes (e.g. 236 easy convert, liquidation) | `spot-fills` | `UNKNOWN` → review | — |
 | Convert | `convert-history` (`state = fullyFilled`) | `TRADE/CONVERT` | funding bills 200/272/273 within ±5 s on the same pair |
 | Crypto deposit | `deposits` (state 1 or 2) | `TRANSFER_IN` | funding bill 1 |
-| Crypto withdrawal | `withdrawals` (state 2) | `TRANSFER_OUT` + `FEE` leg (`fee`, `feeCcy`) — assumes `amt` excludes the fee ⚠ verify | funding bills 2, 13, 221, 222 |
+| Crypto withdrawal | `withdrawals` (state 2) | `TRANSFER_OUT` + `FEE` leg (`fee`, `feeCcy`) — `amt` excludes the fee (verified 2026-12-01) | funding bills 2, 13, 221, 222 |
 | Buy/convert bills without convert record | `funding-bills` 200/272/273 paired by identical `ts` (one debit + one credit) | `TRADE/CONVERT`; unpaired → `UNKNOWN` | — |
 | Rewards: airdrops, staking/earn yield, referral, event rewards, gifts | `funding-bills` (credit) | `REWARD` → review | — |
 | P2P orders 116/117/118 | `funding-bills` | `UNKNOWN/P2P` → review (fiat side comes from bank evidence) | — |
 | Internal moves (trading↔funding, sub-accounts, earn subscription/redemption, collateral) | `funding-bills` | none | — |
 | Any other bill type | `funding-bills` | `UNKNOWN` → review | — |
+| Derivatives (FUTURES / SWAP / OPTION / MARGIN): P&L, funding fees | `trading-bills` (non-zero `balChg`) | `UNKNOWN` → review | — |
 
 Rows with missing or non-string fields are reported in `issues`, never dropped. `finoryt-sync okx-preview --dir <out>/okx-eu` writes `mapped-events.jsonl` (private) and a counts-only `preview-summary.json`.
 

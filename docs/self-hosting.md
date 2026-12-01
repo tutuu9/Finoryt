@@ -1,6 +1,6 @@
 # Self-hosting on a VPS
 
-Tested locally on 2026-11-30 with `DOMAIN=localhost` (Caddy local certificate): setup token → owner account → sign-in → API over HTTPS. Memory at idle: about 370 MB in total (api ~150 MB, web ~100 MB, worker ~60 MB, PostgreSQL ~35 MB, Caddy ~15 MB) — a VPS with 1–2 GB RAM is enough.
+Tested locally on 2026-11-30 with `DOMAIN=localhost` (Caddy local certificate): setup token → owner account → sign-in → API over HTTPS. Deployed on a real VPS on 2026-12-01 (Ubuntu 22.04, Docker 29, Compose v5, behind an existing nginx, see below): owner account, bot, Telegram linking and Mini App sign-in with real `initData` worked in Telegram Desktop (Windows) and on an iPhone (iOS 18). Memory at idle: about 370 MB in total (api ~150 MB, web ~100 MB, worker ~60 MB, PostgreSQL ~35 MB, Caddy ~15 MB) — a VPS with 1–2 GB RAM is enough.
 
 ## Requirements
 
@@ -13,21 +13,43 @@ Tested locally on 2026-11-30 with `DOMAIN=localhost` (Caddy local certificate): 
 git clone https://github.com/tutuu9/Finoryt.git && cd Finoryt
 cp .env.production.example .env      # fill in DOMAIN and the secrets (commands are in the file)
 docker compose up -d --build
-docker compose logs api | grep "setup token"   # one-time token for the owner account
 ```
+
+No domain yet? `<ip-with-dashes>.sslip.io` (e.g. `203-0-113-7.sslip.io`) resolves to the server's IP and gets a real Let's Encrypt certificate — enough for the Mini App.
 
 ### Owner account
 
-Open `https://<DOMAIN>`. While the instance has no users, the web app shows a first-run setup screen instead of the sign-in form (it asks the public `GET /api/v1/setup`, which returns only `{ "required": true|false }`). Paste the setup token from the command above, enter email, name and a password of at least 12 characters; the owner account is created and you are signed in. From then on the screen is gone and `POST /api/v1/setup` answers `SETUP_ALREADY_DONE`.
+Get the one-time setup token from the API log:
 
-The token is valid until it is used (a new one is printed after 10 wrong attempts or a restart while there are no users). The API endpoint `POST /api/v1/setup {token, email, name, password}` remains available for scripted installs.
+```sh
+docker compose logs api | grep "setup token"
+```
+
+Open `https://<DOMAIN>`. While the instance has no users, the web app shows a first-run setup screen instead of the sign-in form (it asks the public `GET /api/v1/setup`, which returns only `{ "required": true|false }`). Paste the token, enter email, name and a password of at least 12 characters; the owner account is created and you are signed in. From then on the screen is gone and `POST /api/v1/setup` answers `SETUP_ALREADY_DONE`.
+
+The token is valid until it is used (a new one is printed after 10 wrong attempts or a restart while there are no users). `POST /api/v1/setup {token, email, name, password}` remains available for scripted installs. To start over before anything is linked, delete the user's rows (`Session`, `Account`, `AuditLog`, `User`) and `docker compose restart api`.
 
 ## Telegram
 
 1. Create a bot with @BotFather; put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` into `.env`.
 2. `docker compose --profile telegram up -d` (starts the bot; the API enables Mini App sign-in).
 3. In the web app: Exchanges → "Link Telegram" → open the link.
-4. Optional: in @BotFather set the menu button (`/setmenubutton`) to `https://<DOMAIN>`.
+4. In @BotFather set the menu button (`/setmenubutton`) to `https://<DOMAIN>`; opening it signs in to the linked account without a password (an unlinked Telegram account gets 401).
+
+## Behind an existing reverse proxy
+
+If ports 80/443 are already taken (e.g. nginx serving other sites), let that proxy terminate TLS and bind Caddy to localhost with a `compose.override.yaml` next to `compose.yaml`:
+
+```yaml
+services:
+  caddy:
+    environment:
+      DOMAIN: ":80"          # plain HTTP inside; DOMAIN in .env stays the public name (used for PUBLIC_URL)
+    ports: !override
+      - "127.0.0.1:8090:80"
+```
+
+nginx `server` block for 443 (certificate via `certbot certonly --webroot`): `proxy_pass http://127.0.0.1:8090;` with `proxy_set_header Host $host;`, `X-Forwarded-For`, `X-Forwarded-Proto https`.
 
 ## What runs
 
@@ -43,7 +65,7 @@ The token is valid until it is used (a new one is printed after 10 wrong attempt
 
 ## Backups and updates
 
-- Database: `docker compose exec db pg_dump -U finoryt finoryt > finoryt-$(date +%F).sql` — store it encrypted. Restore into an empty database with `psql`.
+- Database, encrypted with a passphrase: `docker compose exec -T db pg_dump -U finoryt finoryt | gzip | gpg -c > finoryt-$(date +%F).sql.gz.gpg` — copy it off the server (a daily cron job works). Restore into an empty database with `psql`.
 - Keep `CREDENTIALS_KEYS` **separately** from database backups; without it stored API keys cannot be decrypted (re-enter them), and with it a stolen backup would expose them.
 - Update: `git pull && docker compose up -d --build` (migrations run automatically).
 - Key rotation: see `apps/api/README.md` (`pnpm credentials:rotate`).

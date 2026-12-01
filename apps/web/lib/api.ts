@@ -34,6 +34,7 @@ export interface Snapshot {
     fieldNumbers: Record<Field, string | null> | null;
     labelsPl: Record<Field, string>;
     blockers: { code: string; message: string }[];
+    warnings?: { code: string; message: string }[];
   };
 }
 
@@ -42,10 +43,44 @@ export interface EventSummary {
   accountLabel: string;
   type: string;
   channel: string | null;
+  status?: string;
   occurredAt: string;
   legs: { role: string; asset: string; quantity: string }[];
   classification: { kind: string; reviewStatus: string; reasons: string[] } | null;
 }
+
+export interface EventDetail extends EventSummary {
+  status: string;
+  source: string;
+  note: string | null;
+  rawRecords: { dataset: string; externalId: string | null; idempotencyKey: string; payload: unknown; createdAt: string }[];
+  classificationHistory: {
+    id: string;
+    kind: string;
+    reviewStatus: string;
+    ruleId: string;
+    reasons: string[];
+    lines: { id: string; taxKind: string; amount: string; currency: string }[];
+    decidedBy: string | null;
+    createdAt: string;
+    supersededAt: string | null;
+  }[];
+  lastCalculation: {
+    snapshotId: string;
+    createdAt: string;
+    entries: { id: string; pln: string | null; included: boolean; conversion: { amount: string; currency: string; mid: string; table: string; effectiveDate: string } | null }[];
+  } | null;
+}
+
+export interface CarryForward {
+  taxYear: number;
+  fromYear: number;
+  candidates: { id: string; origin: 'FINORYT_SNAPSHOT' | 'MANUAL_FILED_RETURN'; amount: string; evidence: string | null; selected: boolean; createdAt: string }[];
+  snapshotSuggestion: { snapshotId: string; amount: string; createdAt: string } | null;
+  discrepancy: boolean;
+}
+
+export const del = <T>(path: string, body: unknown = {}) => api<T>(path, { method: 'DELETE', body: JSON.stringify(body) });
 
 /** Decimal string → "4 850,00 zł" / "4,850.00 zł" without converting to a float. */
 export function formatPln(value: string, locale: string): string {
