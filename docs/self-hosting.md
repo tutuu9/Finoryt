@@ -16,7 +16,11 @@ docker compose up -d --build
 docker compose logs api | grep "setup token"   # one-time token for the owner account
 ```
 
-Open `https://<DOMAIN>` — or call `POST /api/v1/setup {token, email, name, password}` — to create the owner account. The token is valid until it is used (a new one is printed after 10 wrong attempts or a restart while there are no users).
+### Owner account
+
+Open `https://<DOMAIN>`. While the instance has no users, the web app shows a first-run setup screen instead of the sign-in form (it asks the public `GET /api/v1/setup`, which returns only `{ "required": true|false }`). Paste the setup token from the command above, enter email, name and a password of at least 12 characters; the owner account is created and you are signed in. From then on the screen is gone and `POST /api/v1/setup` answers `SETUP_ALREADY_DONE`.
+
+The token is valid until it is used (a new one is printed after 10 wrong attempts or a restart while there are no users). The API endpoint `POST /api/v1/setup {token, email, name, password}` remains available for scripted installs.
 
 ## Telegram
 

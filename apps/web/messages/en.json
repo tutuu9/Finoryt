@@ -13,6 +13,23 @@
     "failed": "Sign-in failed.",
     "telegramFailed": "This Telegram account is not linked to Finoryt."
   },
+  "setup": {
+    "title": "Create the owner account",
+    "intro": "This instance has no users yet. Paste the one-time setup token from the server log:",
+    "tokenCommand": "docker compose logs api | grep \"setup token\"",
+    "token": "Setup token",
+    "name": "Name",
+    "email": "Email",
+    "password": "Password (at least 12 characters)",
+    "submit": "Create account",
+    "errors": {
+      "alreadyDone": "This instance is already set up. Sign in instead.",
+      "tokenInvalid": "The setup token is wrong. Copy it again from the server log (after 10 wrong attempts a new one is printed).",
+      "invalid": "Check the email and name.",
+      "passwordShort": "The password must be at least 12 characters.",
+      "failed": "Could not create the account."
+    }
+  },
   "summary": {
     "title": "PIT-38 · virtual currencies {year}",
     "final": "Final calculation",

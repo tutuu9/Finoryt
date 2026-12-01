@@ -4,7 +4,7 @@
  * The token lives only in memory, is compared in constant time, and is burned after use or after
  * too many wrong attempts (then a new token is printed).
  */
-import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, Inject, Injectable, Logger, Post, type OnApplicationBootstrap } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Inject, Injectable, Logger, Post, type OnApplicationBootstrap } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
@@ -28,6 +28,11 @@ export class SetupTokenService implements OnApplicationBootstrap {
   /** Exposed for tests only (the token is otherwise visible only in the log). */
   currentTokenForTests(): string | null {
     return this.token ? this.token.toString('base64url') : null;
+  }
+
+  /** True while the instance has no users and a setup token is waiting in the log. */
+  async required(): Promise<boolean> {
+    return this.token !== null && (await this.auth.userCount()) === 0;
   }
 
   private issue(): void {
@@ -67,6 +72,13 @@ export class SetupController {
     @Inject(SetupTokenService) private readonly setup: SetupTokenService,
     @Inject(AuthService) private readonly auth: AuthService,
   ) {}
+
+  @Public()
+  @Get()
+  @ApiOperation({ summary: 'Whether first-run setup is still needed (no users yet); reveals nothing else' })
+  async status(): Promise<{ required: boolean }> {
+    return { required: await this.setup.required() };
+  }
 
   @Public()
   @Post()

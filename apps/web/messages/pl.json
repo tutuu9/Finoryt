@@ -13,6 +13,23 @@
     "failed": "Nie udało się zalogować.",
     "telegramFailed": "To konto Telegram nie jest połączone z Finoryt."
   },
+  "setup": {
+    "title": "Utwórz konto właściciela",
+    "intro": "Ta instancja nie ma jeszcze użytkowników. Wklej jednorazowy token konfiguracji z logu serwera:",
+    "tokenCommand": "docker compose logs api | grep \"setup token\"",
+    "token": "Token konfiguracji",
+    "name": "Imię",
+    "email": "E-mail",
+    "password": "Hasło (co najmniej 12 znaków)",
+    "submit": "Utwórz konto",
+    "errors": {
+      "alreadyDone": "Ta instancja jest już skonfigurowana. Zaloguj się.",
+      "tokenInvalid": "Nieprawidłowy token konfiguracji. Skopiuj go ponownie z logu serwera (po 10 błędnych próbach wypisywany jest nowy).",
+      "invalid": "Sprawdź e-mail i imię.",
+      "passwordShort": "Hasło musi mieć co najmniej 12 znaków.",
+      "failed": "Nie udało się utworzyć konta."
+    }
+  },
   "summary": {
     "title": "PIT-38 · waluty wirtualne {year}",
     "final": "Wyliczenie końcowe",

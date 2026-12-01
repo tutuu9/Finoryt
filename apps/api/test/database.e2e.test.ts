@@ -89,10 +89,12 @@ describe.skipIf(!dockerAvailable)('PostgreSQL integration', { timeout: 180_000 }
     const setup = app.get(SetupTokenService);
     const token = setup.currentTokenForTests();
     expect(token).toBeTruthy();
+    expect((await request(server).get('/api/v1/setup').expect(200)).body).toEqual({ required: true });
     await request(server).post('/api/v1/setup').set('Origin', TEST_ORIGIN).send({ ...OWNER, token: 'AAAA' }).expect(403);
     const res = await request(server).post('/api/v1/setup').set('Origin', TEST_ORIGIN).send({ ...OWNER, token }).expect(201);
     expect(res.body).toMatchObject({ email: OWNER.email, name: OWNER.name });
     await request(server).post('/api/v1/setup').set('Origin', TEST_ORIGIN).send({ ...OWNER, token }).expect(403);
+    expect((await request(server).get('/api/v1/setup').expect(200)).body).toEqual({ required: false });
     const account = await prisma.account.findFirstOrThrow({ where: { providerId: 'credential' } });
     expect(account.password).not.toContain(OWNER.password);
   });
