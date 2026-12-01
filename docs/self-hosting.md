@@ -19,15 +19,15 @@ No domain yet? `<ip-with-dashes>.sslip.io` (e.g. `203-0-113-7.sslip.io`) resolve
 
 ### Owner account
 
-The web app has no setup screen yet: create the owner with `POST /api/v1/setup`. This prompts on the server and keeps the password out of shell history:
+Get the one-time setup token from the API log:
 
 ```sh
-T=$(docker compose logs api | grep -o 'setup token[^A-Za-z0-9]*[A-Za-z0-9_-]*' | tail -1 | grep -o '[A-Za-z0-9_-]*$')
-read -e -p 'Email: ' E; read -e -p 'Name: ' N; read -s -p 'Password (12+): ' P; echo
-python3 -c 'import json,sys;print(json.dumps(dict(zip(["token","email","name","password"],sys.argv[1:]))))' "$T" "$E" "$N" "$P"   | curl -s -X POST "https://$DOMAIN/api/v1/setup" -H 'Content-Type: application/json' -H "Origin: https://$DOMAIN" --data-binary @-; unset P
+docker compose logs api | grep "setup token"
 ```
 
-Then sign in at `https://<DOMAIN>`. The token is valid until it is used (a new one is printed after 10 wrong attempts or a restart while there are no users). To start over before anything is linked, delete the user's rows (`Session`, `Account`, `AuditLog`, `User`) and `docker compose restart api`.
+Open `https://<DOMAIN>`. While the instance has no users, the web app shows a first-run setup screen instead of the sign-in form (it asks the public `GET /api/v1/setup`, which returns only `{ "required": true|false }`). Paste the token, enter email, name and a password of at least 12 characters; the owner account is created and you are signed in. From then on the screen is gone and `POST /api/v1/setup` answers `SETUP_ALREADY_DONE`.
+
+The token is valid until it is used (a new one is printed after 10 wrong attempts or a restart while there are no users). `POST /api/v1/setup {token, email, name, password}` remains available for scripted installs. To start over before anything is linked, delete the user's rows (`Session`, `Account`, `AuditLog`, `User`) and `docker compose restart api`.
 
 ## Telegram
 

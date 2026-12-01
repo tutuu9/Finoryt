@@ -126,12 +126,22 @@ describe('HTTP API', () => {
   });
 
   it('setup is closed once users exist and rejects wrong tokens', async () => {
+    expect((await request(app.getHttpServer()).get('/api/v1/setup').expect(200)).body).toEqual({ required: false });
     const res = await request(app.getHttpServer())
       .post('/api/v1/setup')
       .set('Origin', TEST_ORIGIN)
       .send({ token: 'wrong', email: 'owner@example.test', name: 'Owner', password: 'correct horse battery' })
       .expect(403);
     expect(JSON.parse(res.text)).toMatchObject({ code: 'SETUP_ALREADY_DONE' });
+  });
+
+  it('reports that setup is required on a fresh instance with no users', async () => {
+    const fresh = await appWith({ users: 0 });
+    try {
+      expect((await request(fresh.getHttpServer()).get('/api/v1/setup').expect(200)).body).toEqual({ required: true });
+    } finally {
+      await fresh.close();
+    }
   });
 
   it('unknown routes → 404 problem; unexpected errors → generic 500', async () => {
