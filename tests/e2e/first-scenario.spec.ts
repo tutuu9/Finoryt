@@ -129,6 +129,7 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
   expect(configuredLocale).toMatch(/^(pl|en)(-|$)/);
   const language = configuredLocale?.startsWith('pl') ? 'pl' : 'en';
   const messages = language === 'pl' ? pl : en;
+  const fieldLabels = page.locator('dt, details[id^="pit38-field-"] > summary');
   const token = process.env.FINORYT_E2E_SETUP_TOKEN;
   if (!baseURL || !token) throw new Error('Run this scenario with the Compose E2E runner and a fresh setup token.');
   const origin = new URL(baseURL).origin;
@@ -278,8 +279,10 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     expect(final.result.fieldNumbers).toEqual(positions);
     expect(final.result.blockers).toEqual([]);
     await expect(page.getByText(messages.summary.final, { exact: true })).toBeVisible();
-    await expect(page.locator('dt').filter({ hasText: /poz\. 36/ })).toContainText('Przychód');
-    await expect(page.getByText(language === 'pl' ? '457,75 zł' : '457.75 zł', { exact: true })).toBeVisible();
+    await expect(fieldLabels.filter({ hasText: /^poz\. 36\b/ })).toContainText('Przychód');
+    const costField = fieldLabels.filter({ hasText: /^poz\. 37\b/ }).locator('..');
+    const costAmount = language === 'pl' ? '457,75 zł' : '457.75 zł';
+    await expect(costField.getByText(costAmount, { exact: true }).filter({ visible: true })).toBeVisible();
 
     const summary = await downloadCsv(page, messages.summary.exportSummary, 'summary');
     const [header, ...detail] = await downloadCsv(page, messages.summary.exportDetail, 'detail');
@@ -331,7 +334,8 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
       expect.arrayContaining(['RULE_SET_PROVISIONAL', 'MISSING_RATE']),
     );
     await expect(page.getByText(messages.summary.preliminary, { exact: true })).toBeVisible();
-    await expect(page.locator('dt').filter({ hasText: 'poz.' })).toHaveCount(0);
+    await expect(fieldLabels.filter({ hasText: /^Przychód/ })).toBeVisible();
+    await expect(fieldLabels.filter({ hasText: /poz\.\s+\d/ })).toHaveCount(0);
     await page
       .getByText(messages.summary.blockers + ' (' + provisional.result.blockers.length + ')', { exact: true })
       .click();
