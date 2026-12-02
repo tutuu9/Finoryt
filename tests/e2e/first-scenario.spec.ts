@@ -145,10 +145,23 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     await page.getByPlaceholder(messages.setup.name, { exact: true }).fill('Synthetic Owner');
     await page.getByPlaceholder(messages.setup.email).fill('finoryt-e2e-owner@example.test');
     await page.getByPlaceholder(messages.setup.password).fill('synthetic-only-owner-password');
-    await page.getByRole('button', { name: messages.setup.submit }).click();
+    const signIn = page
+      .waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/auth/sign-in/email' && response.request().method() === 'POST',
+      )
+      .catch(() => undefined);
+    const [created] = await Promise.all([
+      page.waitForResponse(
+        (response) => new URL(response.url()).pathname === api + '/setup' && response.request().method() === 'POST',
+      ),
+      page.getByRole('button', { name: messages.setup.submit }).click(),
+    ]);
+    expect(created.status(), 'owner setup response').toBe(201);
+    expect((await signIn)?.status(), 'owner sign-in response').toBe(200);
     await expect(
       page.getByRole('heading', { name: messages.summary.title.replace('{year}', String(year)) }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15_000 });
   });
 
   await test.step('verify a read-only key and sync the account twice', async () => {
@@ -272,7 +285,6 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     const [header, ...detail] = await downloadCsv(page, messages.summary.exportDetail, 'detail');
     if (!header) throw new Error('Missing detail CSV header.');
     expect(detail.every((row) => row.length === header.length)).toBe(true);
-    expect(detail.every((row) => row.length === header.length)).toBe(true);
     const column = (name: string) => {
       const index = header.indexOf(name);
       expect(index).toBeGreaterThanOrEqual(0);
@@ -320,7 +332,9 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     );
     await expect(page.getByText(messages.summary.preliminary, { exact: true })).toBeVisible();
     await expect(page.locator('dt').filter({ hasText: 'poz.' })).toHaveCount(0);
-    await page.getByText(messages.summary.blockers + ' (' + provisional.result.blockers.length + ')', { exact: true }).click();
+    await page
+      .getByText(messages.summary.blockers + ' (' + provisional.result.blockers.length + ')', { exact: true })
+      .click();
     await expect(page.getByText('no NBP rate for USD', { exact: false })).toBeVisible();
   });
 });
