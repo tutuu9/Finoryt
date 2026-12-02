@@ -30,6 +30,7 @@ build/
 .next/
 .turbo/
 coverage/
+test-results/
 *.tsbuildinfo
 
 # OS / editors

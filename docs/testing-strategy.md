@@ -6,7 +6,7 @@
 | Adapter | Vitest + synthetic fixtures | Each source format: valid file, schema drift (renamed/extra columns), broken rows, decimal/timezone variants |
 | Integration | Vitest + Testcontainers (PostgreSQL) | Imports with re-upload, overlapping periods, concurrent imports, transaction rollback, ownership isolation |
 | API | Supertest | Auth, CSRF, IDOR (foreign IDs → 404), upload limits, problem+json codes |
-| E2E | Playwright | End-to-end scenario from [scope.md](scope.md) in PL and EN, in Docker Compose |
+| E2E | Playwright | OKX EU sync, review, PIT-38 and CSV downloads in PL and EN, in Docker Compose |
 | Contract (later) | recorded API responses (synthetic) | Pagination, rate-limit (429/backoff), history window |
 
 ## Mandatory deterministic cases
@@ -22,3 +22,17 @@ Every case in [tax/reference-calculations.md](tax/reference-calculations.md) bec
 ## Fixtures
 
 `tests/fixtures/synthetic/<source>/<case>.csv` — invented values; header structure copied from verified real exports. Each fixture has a README line: source, export name, generated-by, structure verified on date.
+
+## Browser tests
+
+Run the browser suite from the workspace root with Docker Engine and its Compose plugin running locally.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+Use `pnpm test:e2e pl` or `pnpm test:e2e en` to run a single locale. The runner builds the application image once and gives each locale fresh Compose volumes, a local HTTPS origin and a one-time owner setup token. OKX and NBP responses come from the synthetic fixture server. The Compose project, test image and volumes are discarded after the run. The same command runs in GitHub Actions.
+
+The scenario follows the API-first decision in [ADR-0010](adr/0010-api-first-exchanges.md). It covers initial sync and retry deduplication, source records and FX provenance, deposits, review and recalculation, verified 2025 fields, provisional 2026 fields, a missing FX rate, and reconciliation of the two downloaded CSVs. The browser reads the full sync journal and field explanations through the authenticated endpoints that already provide them. File imports and an on-screen link from a report amount to its operations remain outside this scenario. [FIN-029](https://github.com/tutuu9/Finoryt/issues/25)
