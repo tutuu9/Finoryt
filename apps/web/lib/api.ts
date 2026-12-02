@@ -22,7 +22,19 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const post = <T>(path: string, body: unknown = {}) => api<T>(path, { method: 'POST', body: JSON.stringify(body) });
 
-export type Field = 'revenue' | 'costsYear' | 'costsPrior' | 'income' | 'excessCosts' | 'taxDue';
+export type SourceField = 'revenue' | 'costsYear';
+export type Field = SourceField | 'costsPrior' | 'income' | 'excessCosts' | 'taxBase' | 'rate' | 'tax' | 'foreignTax' | 'taxDue';
+
+export interface SnapshotEntry {
+  id: string;
+  taxKind: string;
+  field: SourceField | null;
+  included: boolean;
+  pln: string | null;
+  conversion: { amount: string; currency: string; mid: string; table: string; effectiveDate: string } | null;
+}
+
+type CarryForwardOrigin = 'FINORYT_SNAPSHOT' | 'MANUAL_FILED_RETURN';
 
 export interface Snapshot {
   id: string;
@@ -30,10 +42,12 @@ export interface Snapshot {
   stale: boolean;
   createdAt: string;
   result: {
-    fields: Record<Field, string> | null;
-    fieldNumbers: Record<Field, string | null> | null;
+    fields: Partial<Record<Field, string>> | null;
+    fieldNumbers: Partial<Record<Field, string | null>> | null;
     labelsPl: Record<Field, string>;
-    blockers: { code: string; message: string }[];
+    entries?: SnapshotEntry[];
+    carryForwardUsed?: { origin: CarryForwardOrigin; amount: string } | null;
+    blockers: { code: string; message: string; entryIds?: string[] }[];
     warnings?: { code: string; message: string }[];
   };
 }
@@ -68,14 +82,14 @@ export interface EventDetail extends EventSummary {
   lastCalculation: {
     snapshotId: string;
     createdAt: string;
-    entries: { id: string; pln: string | null; included: boolean; conversion: { amount: string; currency: string; mid: string; table: string; effectiveDate: string } | null }[];
+    entries: Pick<SnapshotEntry, 'id' | 'pln' | 'included' | 'conversion'>[];
   } | null;
 }
 
 export interface CarryForward {
   taxYear: number;
   fromYear: number;
-  candidates: { id: string; origin: 'FINORYT_SNAPSHOT' | 'MANUAL_FILED_RETURN'; amount: string; evidence: string | null; selected: boolean; createdAt: string }[];
+  candidates: { id: string; origin: CarryForwardOrigin; amount: string; evidence: string | null; selected: boolean; createdAt: string }[];
   snapshotSuggestion: { snapshotId: string; amount: string; createdAt: string } | null;
   discrepancy: boolean;
 }
