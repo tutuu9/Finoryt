@@ -38,6 +38,12 @@ it('allows Decimal and cross-package domain imports', async () => {
   expect(await lint(code, 'packages/ledger/src/example.ts')).toEqual([]);
 });
 
+it.each(['Number(amount)', 'amount.toNumber()', '+amount'])('rejects numeric coercion %s in the domain', async (expression) => {
+  const filePath = 'packages/ledger/src/example.ts';
+  const source = `declare const amount: unknown; void (${expression});`;
+  expect(await lint(source, filePath)).toContainEqual(expect.objectContaining({ ruleId: 'no-restricted-syntax', severity: 2 }));
+});
+
 it('allows framework imports in the app layer', async () => {
   const code = "import '@nestjs/common'; import '@finoryt/database';";
   expect(await lint(code, 'apps/api/src/example.ts')).toEqual([]);

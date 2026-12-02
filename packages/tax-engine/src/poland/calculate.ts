@@ -10,7 +10,7 @@
  *
  * Pure and deterministic: same input → same output (including inputHash).
  */
-import { canonicalJson, Dec, formatPln, parseDecimal, sha256Hex, toFullZloty, toGrosze } from '@finoryt/shared';
+import { canonicalJson, Dec, formatPln, parseDecimal, parseMoney, sha256Hex, toFullZloty, toGrosze, type Money } from '@finoryt/shared';
 import { FIELD_LABELS_PL, ruleSetById, ruleSetForYear, SEMANTIC_FIELDS, type RuleSet, type SemanticField } from './rulesets.js';
 
 export const ENGINE_VERSION = '0.1.0';
@@ -183,7 +183,7 @@ export function calculatePit38Crypto(input: CalculationInput): CalculationResult
     }
     seen.add(entry.id);
 
-    if (!DATE.test(entry.localDate) || Number(entry.localDate.slice(0, 4)) !== input.taxYear) {
+    if (!DATE.test(entry.localDate) || Number.parseInt(entry.localDate.slice(0, 4), 10) !== input.taxYear) {
       exclude(entry, 'ENTRY_OUTSIDE_TAX_YEAR', `Entry ${entry.id} dated ${entry.localDate} is outside tax year ${input.taxYear}.`);
       continue;
     }
@@ -192,9 +192,10 @@ export function calculatePit38Crypto(input: CalculationInput): CalculationResult
       continue;
     }
 
-    let amount: InstanceType<typeof Dec>;
+    let amount: Money;
     try {
-      amount = parseDecimal(entry.amount, `entry ${entry.id} amount`);
+      // Revenue and deductible costs use the annual PLN totals described in docs/tax/poland-rules.md (S1, R3/R4).
+      amount = parseMoney(entry.amount, `entry ${entry.id} amount`);
     } catch (error) {
       exclude(entry, 'INVALID_AMOUNT', (error as Error).message);
       continue;
@@ -263,7 +264,7 @@ export function calculatePit38Crypto(input: CalculationInput): CalculationResult
         blockers.push({ code: 'CARRY_FORWARD_WRONG_YEAR', message: `Carry-forward must come from ${input.taxYear - 1}, got ${chosen.fromYear}.` });
       } else {
         try {
-          const amount = parseDecimal(chosen.amount, `carry-forward ${chosen.id}`);
+          const amount = parseMoney(chosen.amount, `carry-forward ${chosen.id}`);
           if (amount.isNegative()) throw new TypeError('carry-forward must be non-negative');
           costsPrior = toGrosze(amount);
           carryForwardUsed = { id: chosen.id, origin: chosen.origin, amount: formatPln(costsPrior) };
@@ -293,7 +294,7 @@ export function calculatePit38Crypto(input: CalculationInput): CalculationResult
   let foreignTax = new Dec(0);
   if (input.foreignTaxCredit !== undefined) {
     try {
-      foreignTax = toGrosze(parseDecimal(input.foreignTaxCredit, 'foreignTaxCredit'));
+      foreignTax = toGrosze(parseMoney(input.foreignTaxCredit, 'foreignTaxCredit'));
       if (foreignTax.isNegative()) throw new TypeError('foreignTaxCredit must be non-negative');
     } catch (error) {
       blockers.push({ code: 'INVALID_AMOUNT', message: (error as Error).message });

@@ -7,6 +7,10 @@ import { Decimal as DecimalJs } from 'decimal.js';
 export const Dec = DecimalJs.clone({ precision: 40, rounding: DecimalJs.ROUND_HALF_UP, toExpNeg: -40, toExpPos: 40 });
 export type Dec = InstanceType<typeof Dec>;
 
+declare const amountKind: unique symbol;
+export type Money = Dec & { readonly [amountKind]: 'money' };
+export type Quantity = Dec & { readonly [amountKind]: 'quantity' };
+
 const DECIMAL_STRING = /^-?\d+(\.\d+)?$/;
 
 /** Parses a decimal string strictly — no exponents, no thousands separators, no JS numbers. */
@@ -15,6 +19,14 @@ export function parseDecimal(value: string, field: string): Dec {
     throw new TypeError(`${field}: expected a decimal string like "123.45", got ${JSON.stringify(value)}`);
   }
   return new Dec(value);
+}
+
+export function parseMoney(value: string, field: string): Money {
+  return parseDecimal(value, field) as Money;
+}
+
+export function parseQuantity(value: string, field: string): Quantity {
+  return parseDecimal(value, field) as Quantity;
 }
 
 /** PLN with grosze (0.01), half-up. */

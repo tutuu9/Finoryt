@@ -9,4 +9,5 @@ Status: Accepted (2026-11-29)
 - Parsing: strings only; locale-aware decimal separators handled in adapters; never `parseFloat`.
 - JSON transport: decimals as strings.
 - Rounding: only at points defined by the rule set (per-conversion 0.01 PLN half-up — assumption A1; tax base and tax due to full złoty, half-up).
-- ESLint: forbid `Number(`, `parseFloat`, arithmetic operators on values typed `Money`/`Quantity` (branded types).
+- Parse monetary amounts and asset quantities with `parseMoney` and `parseQuantity` from `@finoryt/shared`. Their return types distinguish the two kinds of Decimal at domain boundaries. Exchange rates use `parseDecimal`.
+- Use Decimal methods for arithmetic. TypeScript rejects binary numeric arithmetic on Decimal values. ESLint rejects direct `Number` calls, unary `+` and `.toNumber()` in the domain packages. Parse integer metadata with `Number.parseInt`.
