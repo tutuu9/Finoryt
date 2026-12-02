@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import en from '../../apps/web/messages/en.json' with { type: 'json' };
 import pl from '../../apps/web/messages/pl.json' with { type: 'json' };
 import { Dec } from '../../packages/shared/src/decimal.js';
@@ -133,9 +133,7 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
   const token = process.env.FINORYT_E2E_SETUP_TOKEN;
   if (!baseURL || !token) throw new Error('Run this scenario with the Compose E2E runner and a fresh setup token.');
   const origin = new URL(baseURL).origin;
-  await context.route('**/*', (route) =>
-    new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
-  );
+  await context.route((url) => url.origin !== origin, (route) => route.abort());
 
   await test.step('create the owner in the localized browser', async () => {
     const response = await page.goto(home);
@@ -146,19 +144,29 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     await page.getByPlaceholder(messages.setup.name, { exact: true }).fill('Synthetic Owner');
     await page.getByPlaceholder(messages.setup.email).fill('finoryt-e2e-owner@example.test');
     await page.getByPlaceholder(messages.setup.password).fill('synthetic-only-owner-password');
+    const form = page.locator('form').filter({ has: page.getByPlaceholder(messages.setup.token) });
+    const invalid = await form.locator('input:invalid').evaluateAll((fields) =>
+      fields.map((field) => field.getAttribute('name')),
+    );
+    expect(invalid, 'invalid setup form fields').toEqual([]);
+    const isSetupPost = (request: Request) =>
+      new URL(request.url()).pathname === api + '/setup' && request.method() === 'POST';
+    const setupResponse = page
+      .waitForResponse((response) => isSetupPost(response.request()), { timeout: 25_000 })
+      .catch(() => undefined);
     const signIn = page
       .waitForResponse(
         (response) =>
           new URL(response.url()).pathname === '/api/auth/sign-in/email' && response.request().method() === 'POST',
+        { timeout: 30_000 },
       )
       .catch(() => undefined);
-    const [created] = await Promise.all([
-      page.waitForResponse(
-        (response) => new URL(response.url()).pathname === api + '/setup' && response.request().method() === 'POST',
-      ),
-      page.getByRole('button', { name: messages.setup.submit }).click(),
+    const [submitted] = await Promise.all([
+      page.waitForRequest(isSetupPost, { timeout: 10_000 }),
+      form.getByRole('button', { name: messages.setup.submit }).click({ timeout: 10_000 }),
     ]);
-    expect(created.status(), 'owner setup response').toBe(201);
+    const created = await setupResponse;
+    expect(created?.status(), submitted.failure()?.errorText ?? 'owner setup response').toBe(201);
     expect((await signIn)?.status(), 'owner sign-in response').toBe(200);
     await expect(
       page.getByRole('heading', { name: messages.summary.title.replace('{year}', String(year)) }),
