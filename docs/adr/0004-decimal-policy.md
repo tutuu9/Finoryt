@@ -10,4 +10,4 @@ Status: Accepted (2026-11-29)
 - JSON transport: decimals as strings.
 - Rounding: only at points defined by the rule set (per-conversion 0.01 PLN half-up — assumption A1; tax base and tax due to full złoty, half-up).
 - Parse monetary amounts and asset quantities with `parseMoney` and `parseQuantity` from `@finoryt/shared`. Their return types distinguish the two kinds of Decimal at domain boundaries. Exchange rates use `parseDecimal`.
-- Use Decimal methods for arithmetic. TypeScript rejects binary numeric arithmetic on Decimal values. ESLint rejects direct `Number` calls, unary `+` and `.toNumber()` in the domain packages. Parse integer metadata with `Number.parseInt`.
+- Use Decimal methods for arithmetic and comparison. TypeScript rejects binary numeric arithmetic on Decimal values, but it accepts relational operators (`<`, `>`, `<=`, `>=`): Decimal `valueOf()` returns a string, so `a < b` compares text. Use `.lt()`, `.gt()`, `.lte()`, `.gte()` or `.cmp()` instead. ESLint rejects direct `Number` calls, unary `+` and `.toNumber()` in the domain packages. Parse integer metadata with `Number.parseInt`.
