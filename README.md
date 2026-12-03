@@ -2,9 +2,9 @@
 
 **Your money. Your data. Your control.**
 
-Finoryt is an open-source, self-hosted assistant for preparing the **virtual currency (crypto) part of the Polish PIT-38 tax return**, used primarily from **Telegram** (chat bot + Mini App, see [ADR-0011](docs/adr/0011-telegram-primary-interface.md)). You import official statements from exchanges and banks, reconcile operations, fill gaps manually, and get the PIT-38 amounts for the selected tax year — ready to be typed into [Twój e-PIT](https://www.podatki.gov.pl/twoj-e-pit/) by you.
+Finoryt is an open-source, self-hosted assistant for preparing the **virtual currency (crypto) part of the Polish PIT-38 tax return**. It is used primarily from the [Telegram bot and Mini App](docs/adr/0011-telegram-primary-interface.md); the same web app also works in a regular browser. You can sync OKX EU, review operations, enter missing operations, and export a preliminary PIT-38 summary and details as CSV.
 
-> **Status: Research & Architecture.** There is no application code yet. This repository currently contains the specification that the implementation will follow. See [docs/README.md](docs/README.md).
+> **Status: In development.** Finoryt is available for self-hosted testing. Follow progress in the [roadmap tracker](https://github.com/tutuu9/Finoryt/issues/53).
 >
 > **Not tax advice.** Finoryt produces a *preliminary calculation* with an explanation of every amount. It does not file anything on your behalf. Rules marked as uncertain must be reviewed by a Polish tax advisor (*doradca podatkowy*).
 
@@ -13,8 +13,8 @@ Finoryt is an open-source, self-hosted assistant for preparing the **virtual cur
 | In scope | Out of scope |
 |---|---|
 | PIT-38 part E/F for virtual currencies (art. 30b ust. 1a ustawy o PIT) | Stocks, ETFs, dividends, PIT-8C reconciliation (XTB etc.) |
-| Imports: Bybit EU, OKX EU, MEXC (file first, read-only API later) | Budgets, subscriptions, net-worth analytics |
-| Payment evidence: Revolut Personal, ZEN.COM Personal statements | Filing the return, any write access to exchanges or banks |
+| Exchange imports: OKX EU, Bybit EU, MEXC (read-only); manual operation entry | Budgets, subscriptions, net-worth analytics |
+| Payment evidence: Revolut Personal, ZEN.COM Personal statements; review queue, PIT-38 summary and CSV export | Filing the return, any write access to exchanges or banks |
 | NBP mid exchange rates (art. 11a) | Business crypto activity (PIT-B) |
 | Tax calendar and reminders | Seed phrases, private keys, third-party passwords |
 
@@ -28,9 +28,21 @@ Finoryt is an open-source, self-hosted assistant for preparing the **virtual cur
 
 Details: [docs/tax/pit-38-fields.md](docs/tax/pit-38-fields.md).
 
-## Planned stack
+## Stack
 
-Node.js LTS · TypeScript · NestJS · PostgreSQL · Prisma · Next.js · Tailwind · shadcn/ui · next-intl (PL/EN) · pnpm workspaces · Docker Compose · GitHub Actions. Rationale: [docs/adr](docs/adr).
+Node.js · TypeScript · NestJS · PostgreSQL · Prisma · Next.js · Tailwind · next-intl (PL/EN) · pnpm workspaces · Docker Compose · GitHub Actions. See the [architecture decisions](docs/adr).
+
+## Source coverage
+
+| Source | Available now | Verification and gaps |
+|---|---|---|
+| [OKX EU](docs/integrations/okx-eu.md) | Read-only sync in the app. Older trading bills can be downloaded with the CLI. | Mapping checked against the structure of a real-account sync. Spot fills cover the last three months. Quarterly archive imports and P2P payment matching are pending. |
+| [Bybit EU](docs/integrations/bybit-eu.md) | CLI download and local conversion of Tax API reports. In-app sync is pending. | Mapping tested with synthetic data based on the official documentation. The Tax API has no convert or swap report. |
+| [MEXC](docs/integrations/mexc.md) | CLI download of recent activity. In-app mapping and sync are pending. | The documented API limit for spot trades is one month. The exchange's web export provides history from October 2024 onward. |
+| [Revolut Personal](docs/integrations/revolut.md), [ZEN.COM Personal](docs/integrations/zen.md) | Statement import for payment evidence is planned. | Statement formats await verification on real files. |
+| [NBP](docs/integrations/nbp.md) | Table A exchange rates for tax calculations. | Rate selection was checked against live EUR data. Missing rates make a calculation preliminary. |
+
+See the [integration CLI guide](packages/integrations/README.md) for private local downloads. Operations that need manual review, such as unsupported product types, can keep a calculation preliminary.
 
 ## Self-hosting
 
@@ -46,7 +58,7 @@ pnpm build
 pnpm test
 ```
 
-Packages: `shared`, `tax-engine`, `ledger`, `integrations`, `database` (Prisma 7); app: `apps/api` (NestJS 12 + pg-boss worker) — see [apps/api/README.md](apps/api/README.md).
+The workspace includes `shared`, `tax-engine`, `ledger`, `integrations` and `database` (Prisma 7). See the [API, worker and bot guide](apps/api/README.md) and the [web and Mini App guide](apps/web/README.md).
 
 ## Privacy
 
