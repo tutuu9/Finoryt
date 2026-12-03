@@ -121,7 +121,7 @@ export const PL_2026_V1: RuleSet = deepFreeze({
   // 30 April 2027 is a Friday; to be confirmed with the official 2026 brochure (FIN-003).
   deadlines: { filingFrom: '2027-02-15', filingTo: '2027-04-30', paymentBy: '2027-04-30', timezone: 'Europe/Warsaw', verified: false },
   sources: [MF_CRYPTO, NBP_API],
-  assumptions: [...COMMON_ASSUMPTIONS, 'Form for 2026 not yet published: semantics of PL-2025-v1 are assumed unchanged.'],
+  assumptions: [...COMMON_ASSUMPTIONS, 'MF lists PIT-38(18) for 2025 and 2026; the 2026 brochure is not verified yet, so semantics of PL-2025-v1 are assumed unchanged.'],
 } satisfies RuleSet);
 
 export const RULE_SETS: readonly RuleSet[] = [PL_2025_V1, PL_2026_V1];
