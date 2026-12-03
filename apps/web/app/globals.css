@@ -18,7 +18,9 @@
   --card: #1b1f27;
 }
 
-:root[data-theme='system'] {
+/* Inside the Telegram Mini App the Telegram theme always wins over the saved preference. */
+:root[data-theme='system'],
+:root[data-telegram] {
   color-scheme: var(--tg-color-scheme, light);
   --bg: var(--tg-theme-bg-color, #ffffff);
   --fg: var(--tg-theme-text-color, #111111);
