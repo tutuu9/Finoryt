@@ -280,7 +280,8 @@ export class SyncService {
       const status = fetched.failed || Object.keys(stats.issues).length > 0 ? 'PARTIAL' : 'SUCCEEDED';
       await prisma.syncRun.update({
         where: { id: run.id },
-        data: { status, adapterVersion, periodFrom: new Date(fromMs), periodTo: this.now(), finishedAt: this.now(), stats: stats as never },
+        // A dataset that failed to download must be fetched again: a run without periodTo does not move the incremental start.
+        data: { status, adapterVersion, periodFrom: new Date(fromMs), periodTo: fetched.failed ? null : this.now(), finishedAt: this.now(), stats: stats as never },
       });
       return { status, stats };
     } catch (error) {
