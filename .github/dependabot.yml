@@ -4,6 +4,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Runtime is Node 24; @types/node must track the runtime major.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
@@ -14,3 +18,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # A PostgreSQL major upgrade needs dump/restore or pg_upgrade on the
+      # existing data volume; do it as a planned migration, not a bot bump.
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
