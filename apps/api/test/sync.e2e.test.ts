@@ -242,4 +242,30 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
     const theirs = (await other.post('/api/v1/tax-years/2026/calculate').set('Origin', TEST_ORIGIN).expect(201)).body;
     expect(theirs.result.fields.revenue).toBe('0.00');
   });
+
+  it('a re-sync re-maps stored history: stale rule-made review items are re-classified, user decisions kept', async () => {
+    // Simulate events written by an older mapper/rules: a derivative bill that went to review as UNKNOWN.
+    const derivative = await prisma.ledgerEvent.findFirstOrThrow({ where: { accountId, rawKeys: { has: 'ext:trading-bills:tb-3' } }, include: { classifications: { where: { supersededAt: null } } } });
+    await prisma.ledgerEvent.update({ where: { id: derivative.id }, data: { channel: null } });
+    await prisma.classification.update({ where: { id: derivative.classifications[0]!.id }, data: { supersededAt: new Date() } });
+    await prisma.classification.create({ data: { eventId: derivative.id, kind: 'NEEDS_REVIEW', reviewStatus: 'NEEDS_REVIEW', ruleId: 'unknown', reasons: ['Unknown operation type.'], lines: [], decidedBy: 'rule' } });
+    // A user decision on another review item must survive.
+    const decided = await prisma.ledgerEvent.findFirstOrThrow({ where: { accountId, rawKeys: { has: 'ext:trading-bills:tb-4' } }, include: { classifications: { where: { supersededAt: null } } } });
+    await prisma.classification.update({ where: { id: decided.classifications[0]!.id }, data: { supersededAt: new Date() } });
+    await prisma.classification.create({ data: { eventId: decided.id, kind: 'NEEDS_REVIEW', reviewStatus: 'NEEDS_REVIEW', ruleId: 'unknown', reasons: ['kept by user'], lines: [], decidedBy: userId } });
+
+    // Incremental window that fetches nothing old: the fix must still reach stored history.
+    await prisma.syncRun.updateMany({ where: { accountId, status: { in: ['SUCCEEDED', 'PARTIAL'] } }, data: { periodTo: new Date() } });
+    const queued = await agent.post(`/api/v1/accounts/${accountId}/sync`).set('Origin', TEST_ORIGIN).expect(202);
+    const run = await waitForRun(queued.body.id);
+    expect(run.stats).toMatchObject({ eventsInserted: 0, eventsReclassified: 1 });
+
+    const after = await prisma.ledgerEvent.findUniqueOrThrow({ where: { id: derivative.id }, include: { classifications: { orderBy: { createdAt: 'asc' } }, legs: true } });
+    expect(after.channel).toBe('DERIVATIVE');
+    expect(after.legs).toHaveLength(1);
+    expect(after.classifications.filter((c) => c.supersededAt === null).map((c) => [c.kind, c.reviewStatus, c.decidedBy])).toEqual([['DERIVATIVE', 'AUTO', 'rule']]);
+    expect(after.classifications.length).toBe(3); // full history kept
+    const kept = await prisma.classification.findFirstOrThrow({ where: { eventId: decided.id, supersededAt: null } });
+    expect(kept.decidedBy).toBe(userId);
+  });
 });

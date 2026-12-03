@@ -43,7 +43,7 @@ Findings from the real-account check (2026-12-01):
 - Fills carry extra fields not listed in the original notes (`fillIdxPx`, `fillPnl`, `feeRate`, `posSide`, `fillMarkPx`, `fillPxVol`, `fillPxUsd`, `fillMarkVol`, `fillFwdPx`, `clOrdId`, `tag`); a zero fee is `"0"`.
 - Withdrawal `amt` **excludes** the network fee: the funding-bill debit (type 2) equals `amt + fee` for every withdrawal checked. The `FEE` leg assumption holds.
 - `withdrawal-history` `wdId` is numeric-string; `from` is the sender id, `to` the address.
-- The trading account also holds **perpetual futures** bills (`instType` FUTURES, bill type 2 trades with `pnl`/`fee`, type 8 funding fees with subTypes 173/174). These have no other source; they are now mapped to `UNKNOWN` events (review) instead of being skipped. Tax treatment of crypto derivatives is not automated.
+- The trading account also holds **perpetual futures** bills (`instType` FUTURES, bill type 2 trades with `pnl`/`fee`, type 8 funding fees with subTypes 173/174). These have no other source; they are mapped to `UNKNOWN` events with channel `DERIVATIVE` and classified as `DERIVATIVE` (outside poz. 36–45, see poland-rules R6).
 - Fiat (PLN) top-ups appear only as funding bill type 1, not in `deposit-history`; they are skipped as before (a fiat deposit is not a taxable event, the PLN cost comes from the fill).
 - Funding bill types 326/327 appeared with a zero balance change (skipped as such); their meaning is not documented.
 
@@ -53,7 +53,7 @@ Each operation has exactly one source dataset; the same operation in other datas
 |---|---|---|---|
 | Spot trade | `spot-fills` (subType 1/2, direction from `side`) | `TRADE/SPOT`: OUT = quote `fillSz × fillPx` (buy) or base `fillSz` (sell); IN = the other side, **gross**; `FEE` leg = absolute value of `fee` in `feeCcy` when `fee` < 0 | `trading-bills` (reconciliation only) |
 | Fee rebate (`fee` > 0) | `spot-fills` | separate `REWARD/BONUS` → review | — |
-| Other fill subtypes (e.g. 236 easy convert, liquidation) | `spot-fills` | `UNKNOWN` → review | — |
+| Other fill subtypes (e.g. 236 easy convert, liquidation) | `spot-fills` | `UNKNOWN`/`DERIVATIVE` → `DERIVATIVE` (excluded) | — |
 | Convert | `convert-history` (`state = fullyFilled`) | `TRADE/CONVERT` | funding bills 200/272/273 within ±5 s on the same pair |
 | Crypto deposit | `deposits` (state 1 or 2) | `TRANSFER_IN` | funding bill 1 |
 | Crypto withdrawal | `withdrawals` (state 2) | `TRANSFER_OUT` + `FEE` leg (`fee`, `feeCcy`) — `amt` excludes the fee (verified 2026-12-01) | funding bills 2, 13, 221, 222 |
@@ -71,3 +71,10 @@ Rows with missing or non-string fields are reported in `issues`, never dropped. 
 - Funding export format not documented.
 - App exports limited to 12 months; use web.
 - Two help articles disagree on the earliest date (2021-01-28 vs February 2021).
+
+## Mapper 0.3.0 (2026-12-03, from a real account, counts only)
+
+- Fiat (PLN) deposits and withdrawals appear only as funding bills type 1/2 — the deposit/withdrawal history endpoints cover crypto only. They now become `FIAT_DEPOSIT`/`FIAT_WITHDRAWAL`.
+- Funding bills type 326/327 ("Data migration out/in") are OKX-internal balance moves → skipped.
+- Deposit `state` 11 seen on a deposit that never reached the balance → skipped (not credited).
+- Each sync re-maps all stored raw records, so mapper fixes reach older history; rule-made review items are re-classified, user decisions are kept.

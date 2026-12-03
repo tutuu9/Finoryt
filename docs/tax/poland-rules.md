@@ -82,6 +82,8 @@ Foreign-currency revenues and costs → PLN at the **NBP mid rate of the last bu
 
 Staking, Earn/savings, airdrops, bonuses, coupons, cashback, referral rewards, lending, launchpools, liquidity mining, derivatives/futures, NFT, unknown product types. These may constitute other income sources or be zero-cost acquisitions; automation only after confirmed legal qualification + tests.
 
+**Derivatives (decided 2026-12-03, pending advisor confirmation).** Futures/perpetual contract results (realised P&L, trading fees, funding fees) are classified automatically as `DERIVATIVE`: excluded from poz. 36–45, no tax lines. Reason: a contract is not a virtual currency, and its settlement is income from derivative instruments (art. 17 ust. 1 pkt 10), not *odpłatne zbycie waluty wirtualnej* (art. 17 ust. 1 pkt 11). Some contracts are not even on virtual currencies (e.g. perpetuals on pre-IPO shares). The user declares such income in the other part of PIT-38 themselves; Finoryt does not calculate it. The user can reclassify any such event. If an advisor decides otherwise, change the `derivative` rule in `packages/ledger/src/classify.ts`.
+
 ## R7. Filing
 
 - Return: PIT-38, **15 February – 30 April** of the following year (S1, S3). A return filed earlier is deemed filed on 15 February.

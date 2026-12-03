@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { api, post, type EventSummary } from '@/lib/api';
 
-const KINDS = ['VC_BUY', 'VC_SELL', 'VC_TO_VC', 'VC_PAYMENT', 'OWN_TRANSFER', 'FIAT_MOVEMENT', 'MANUAL_ADJUSTMENT'] as const;
+const KINDS = ['VC_BUY', 'VC_SELL', 'VC_TO_VC', 'VC_PAYMENT', 'OWN_TRANSFER', 'FIAT_MOVEMENT', 'DERIVATIVE', 'MANUAL_ADJUSTMENT'] as const;
 const LINE_KINDS = ['VC_ACQUISITION_COST', 'VC_DISPOSAL_REVENUE', 'VC_DISPOSAL_COST'] as const;
 const NEEDS_AMOUNT = new Set(['VC_BUY', 'VC_SELL', 'VC_PAYMENT', 'MANUAL_ADJUSTMENT']);
 

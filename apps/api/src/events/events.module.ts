@@ -45,7 +45,7 @@ const ListQuery = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
 });
 
-const OVERRIDE_KINDS = ['VC_BUY', 'VC_SELL', 'VC_TO_VC', 'VC_PAYMENT', 'OWN_TRANSFER', 'FIAT_MOVEMENT', 'FIAT_EXCHANGE', 'MANUAL_ADJUSTMENT'] as const;
+const OVERRIDE_KINDS = ['VC_BUY', 'VC_SELL', 'VC_TO_VC', 'VC_PAYMENT', 'OWN_TRANSFER', 'FIAT_MOVEMENT', 'FIAT_EXCHANGE', 'DERIVATIVE', 'MANUAL_ADJUSTMENT'] as const;
 const OverrideBody = z.object({
   kind: z.enum(OVERRIDE_KINDS),
   reason: z.string().trim().min(3, 'a reason is required').max(1000),

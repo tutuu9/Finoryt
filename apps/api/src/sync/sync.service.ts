@@ -1,7 +1,12 @@
 /**
  * Runs one account sync inside the app (FIN-025, #21):
  *   decrypt credential → read-only API sync into memory → raw records (idempotent) →
- *   ledger events + legs + rule classification (new events only) → run journal with coverage.
+ *   ledger events + legs + rule classification → run journal with coverage.
+ *
+ * Every run re-maps ALL stored raw records of the account with the current mapper, so a mapper fix
+ * also reaches history that an incremental window no longer fetches. Events still waiting for review
+ * with a rule-made classification are re-classified when the rules now say something else;
+ * user decisions are never touched.
  *
  * Safe to retry: raw records are unique per (account, idempotency key) and events have deterministic
  * ids, so a crashed or repeated run never duplicates data. Each chunk is written in one transaction.
@@ -53,6 +58,7 @@ export interface SyncStats {
   rawDuplicates: number;
   eventsInserted: number;
   eventsExisting: number;
+  eventsReclassified: number;
   needsReview: number;
   skipped: Record<string, number>;
   issues: Record<string, number>;
@@ -159,10 +165,10 @@ export class SyncService {
       (datasets as Record<string, unknown[]>)[name] = d.records;
       cov[name] = coverage(d.records, d.historyLimit);
     }
-    const mapped = mapOkxEu(job.accountId, datasets);
+    const fetched = mapOkxEu(job.accountId, datasets);
 
     let rawInserted = 0;
-    for (const part of chunks(mapped.rawRecords)) {
+    for (const part of chunks(fetched.rawRecords)) {
       const res = await prisma.rawRecord.createMany({
         data: part.map((r) => ({
           userId: job.userId,
@@ -178,21 +184,57 @@ export class SyncService {
       rawInserted += res.count;
     }
 
+    // Re-map the whole stored history (new + earlier runs) with the current mapper.
+    const stored: Record<string, unknown[]> = {};
+    for (const r of await prisma.rawRecord.findMany({ where: { accountId: job.accountId }, select: { dataset: true, payload: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })) {
+      (stored[r.dataset] ??= []).push(r.payload);
+    }
+    const mapped = mapOkxEu(job.accountId, stored as OkxDatasets);
+
     let eventsInserted = 0;
+    let reclassified = 0;
     let needsReview = 0;
     for (const part of chunks(mapped.events)) {
-      const existing = new Set((await prisma.ledgerEvent.findMany({ where: { id: { in: part.map((e) => e.id) } }, select: { id: true } })).map((e) => e.id));
+      const existing = new Map(
+        (
+          await prisma.ledgerEvent.findMany({
+            where: { id: { in: part.map((e) => e.id) } },
+            select: { id: true, status: true, classifications: { where: { supersededAt: null }, select: { id: true, kind: true, reviewStatus: true, ruleId: true, decidedBy: true } } },
+          })
+        ).map((e) => [e.id, e]),
+      );
       const fresh = part.filter((e) => !existing.has(e.id));
-      if (fresh.length === 0) continue;
       const classified = fresh.map((e) => ({ event: e, c: classifyEvent(e, { assets: this.assets }) }));
+      const updates = part.flatMap((e) => {
+        const row = existing.get(e.id);
+        const current = row?.classifications[0];
+        if (!row || row.status !== 'ACTIVE' || !current || current.decidedBy !== 'rule' || current.reviewStatus !== 'NEEDS_REVIEW') return [];
+        const c = classifyEvent(e, { assets: this.assets });
+        if (c.kind === current.kind && c.reviewStatus === current.reviewStatus && c.ruleId === current.ruleId) return [];
+        return [{ event: e, c, previousId: current.id }];
+      });
+      if (fresh.length === 0 && updates.length === 0) continue;
       await prisma.$transaction(async (tx) => {
-        await tx.ledgerEvent.createMany({ data: fresh.map((e) => this.eventRow(job.userId, e)), skipDuplicates: true });
-        await tx.eventLeg.createMany({ data: fresh.flatMap((e) => e.legs.map((l, position) => ({ eventId: e.id, position, role: l.role, asset: l.asset, quantity: l.quantity }))), skipDuplicates: true });
-        await tx.classification.createMany({
-          data: classified.map(({ event, c }) => ({ eventId: event.id, kind: c.kind, reviewStatus: c.reviewStatus, ruleId: c.ruleId, reasons: c.reasons, lines: c.lines as never, decidedBy: 'rule' })),
-        });
+        if (fresh.length > 0) {
+          await tx.ledgerEvent.createMany({ data: fresh.map((e) => this.eventRow(job.userId, e)), skipDuplicates: true });
+          await tx.eventLeg.createMany({ data: fresh.flatMap((e) => e.legs.map((l, position) => ({ eventId: e.id, position, role: l.role, asset: l.asset, quantity: l.quantity }))), skipDuplicates: true });
+          await tx.classification.createMany({
+            data: classified.map(({ event, c }) => ({ eventId: event.id, kind: c.kind, reviewStatus: c.reviewStatus, ruleId: c.ruleId, reasons: c.reasons, lines: c.lines as never, decidedBy: 'rule' })),
+          });
+        }
+        for (const { event, c, previousId } of updates) {
+          const row = this.eventRow(job.userId, event);
+          await tx.ledgerEvent.update({ where: { id: event.id }, data: { type: row.type, channel: row.channel, occurredAt: row.occurredAt, localDate: row.localDate, rawKeys: row.rawKeys, note: row.note } });
+          await tx.eventLeg.deleteMany({ where: { eventId: event.id } });
+          await tx.eventLeg.createMany({ data: event.legs.map((l, position) => ({ eventId: event.id, position, role: l.role, asset: l.asset, quantity: l.quantity })) });
+          await tx.classification.update({ where: { id: previousId }, data: { supersededAt: this.now() } });
+          await tx.classification.create({
+            data: { eventId: event.id, kind: c.kind, reviewStatus: c.reviewStatus, ruleId: c.ruleId, reasons: c.reasons, lines: c.lines as never, decidedBy: 'rule' },
+          });
+        }
       });
       eventsInserted += fresh.length;
+      reclassified += updates.length;
       needsReview += classified.filter(({ c }) => c.reviewStatus === 'NEEDS_REVIEW').length;
     }
 
@@ -200,11 +242,12 @@ export class SyncService {
     for (const i of mapped.issues) issues[`${i.dataset}: ${i.message}`] = (issues[`${i.dataset}: ${i.message}`] ?? 0) + 1;
     return {
       datasets: cov,
-      rawFetched: mapped.rawRecords.length,
+      rawFetched: fetched.rawRecords.length,
       rawInserted,
-      rawDuplicates: mapped.rawRecords.length - rawInserted,
+      rawDuplicates: fetched.rawRecords.length - rawInserted,
       eventsInserted,
       eventsExisting: mapped.events.length - eventsInserted,
+      eventsReclassified: reclassified,
       needsReview,
       skipped: mapped.skipped,
       issues,
