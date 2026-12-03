@@ -23,7 +23,8 @@ describe('AssetQualifier', () => {
     expect(ctx.assets.qualify('BTC')).toBe('VIRTUAL_CURRENCY');
     expect(ctx.assets.entry('BTC')?.basis).toBe('assumed');
     expect(ctx.assets.qualify('USDT')).toBe('UNKNOWN');
-    expect(ctx.assets.qualify('USDC')).toBe('UNKNOWN');
+    expect(ctx.assets.qualify('USDC')).toBe('VIRTUAL_CURRENCY'); // maintainer decision #7
+    expect(ctx.assets.qualify('USDT')).toBe('UNKNOWN');
   });
 });
 

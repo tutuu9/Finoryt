@@ -35,12 +35,25 @@ const ASSUMED = (asset: string): AssetQualificationEntry => ({
 });
 
 /**
- * Initial table. Stablecoins and e-money tokens (USDT, USDC, EURC, …) are deliberately absent → UNKNOWN →
- * review, until their qualification is confirmed (advisor question 4).
+ * USDC: maintainer decision 2026-12-03 (#7) — treated as a virtual currency, following the common Polish
+ * practice for stablecoins. Open point: under MiCA USDC is an e-money token, and the AML definition excludes
+ * e-money; revisit if an advisor or a KIS interpretation says otherwise (docs/tax/poland-rules.md R2).
+ */
+const USDC: AssetQualificationEntry = {
+  asset: 'USDC',
+  qualification: 'VIRTUAL_CURRENCY',
+  basis: 'assumed',
+  source: 'Maintainer decision 2026-12-03 (#7): stablecoin treated as waluta wirtualna (common practice); MiCA e-money-token status not yet assessed by an advisor.',
+  checkedAt: '2026-12-03',
+};
+
+/**
+ * Initial table. Other stablecoins and e-money tokens (USDT, EURC, …) are deliberately absent → UNKNOWN →
+ * review, until their qualification is decided (advisor question 4).
  */
 export const DEFAULT_ASSET_TABLE: AssetQualificationTable = Object.freeze({
-  version: '2026-11-29.1',
-  entries: Object.freeze(['BTC', 'ETH', 'LTC', 'BCH', 'XRP', 'ADA', 'SOL', 'DOT', 'DOGE', 'TRX', 'XLM', 'AVAX', 'ATOM'].map(ASSUMED)),
+  version: '2026-12-03.1',
+  entries: Object.freeze([...['BTC', 'ETH', 'LTC', 'BCH', 'XRP', 'ADA', 'SOL', 'DOT', 'DOGE', 'TRX', 'XLM', 'AVAX', 'ATOM'].map(ASSUMED), USDC]),
 });
 
 export class AssetQualifier {
