@@ -191,6 +191,9 @@ export class SyncService {
     }
     const mapped = mapOkxEu(job.accountId, stored as OkxDatasets);
 
+    // Run status and counters describe what THIS run fetched; history re-mapping only adds events/reclassifications.
+    const fetchedIds = new Set(fetched.events.map((e) => e.id));
+    let fetchedInserted = 0;
     let eventsInserted = 0;
     let reclassified = 0;
     let needsReview = 0;
@@ -234,22 +237,23 @@ export class SyncService {
         }
       });
       eventsInserted += fresh.length;
+      fetchedInserted += fresh.filter((e) => fetchedIds.has(e.id)).length;
       reclassified += updates.length;
       needsReview += classified.filter(({ c }) => c.reviewStatus === 'NEEDS_REVIEW').length;
     }
 
     const issues: Record<string, number> = {};
-    for (const i of mapped.issues) issues[`${i.dataset}: ${i.message}`] = (issues[`${i.dataset}: ${i.message}`] ?? 0) + 1;
+    for (const i of fetched.issues) issues[`${i.dataset}: ${i.message}`] = (issues[`${i.dataset}: ${i.message}`] ?? 0) + 1;
     return {
       datasets: cov,
       rawFetched: fetched.rawRecords.length,
       rawInserted,
       rawDuplicates: fetched.rawRecords.length - rawInserted,
       eventsInserted,
-      eventsExisting: mapped.events.length - eventsInserted,
+      eventsExisting: fetched.events.length - fetchedInserted,
       eventsReclassified: reclassified,
       needsReview,
-      skipped: mapped.skipped,
+      skipped: fetched.skipped,
       issues,
       warnings: sink.warnings,
     };
