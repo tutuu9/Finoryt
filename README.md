@@ -2,7 +2,7 @@
 
 **Your money. Your data. Your control.**
 
-Finoryt is an open-source, self-hosted assistant for preparing the **virtual currency (crypto) part of the Polish PIT-38 tax return**. It works in a browser and from the [Telegram bot and Mini App](docs/adr/0011-telegram-primary-interface.md). You can sync OKX EU, review operations, enter missing operations, and export a preliminary PIT-38 summary and details as CSV.
+Finoryt is an open-source, self-hosted assistant for preparing the **virtual currency (crypto) part of the Polish PIT-38 tax return**. It is used primarily from the [Telegram bot and Mini App](docs/adr/0011-telegram-primary-interface.md); the same web app also works in a regular browser. You can sync OKX EU, review operations, enter missing operations, and export a preliminary PIT-38 summary and details as CSV.
 
 > **Status: In development.** Finoryt is available for self-hosted testing. Follow progress in the [roadmap tracker](https://github.com/tutuu9/Finoryt/issues/53).
 >
@@ -13,8 +13,8 @@ Finoryt is an open-source, self-hosted assistant for preparing the **virtual cur
 | In scope | Out of scope |
 |---|---|
 | PIT-38 part E/F for virtual currencies (art. 30b ust. 1a ustawy o PIT) | Stocks, ETFs, dividends, PIT-8C reconciliation (XTB etc.) |
-| Read-only OKX EU sync and manual operation entry | Budgets, subscriptions, net-worth analytics |
-| Review queue, PIT-38 summary and CSV export | Filing the return, any write access to exchanges or banks |
+| Exchange imports: OKX EU, Bybit EU, MEXC (read-only); manual operation entry | Budgets, subscriptions, net-worth analytics |
+| Payment evidence: Revolut Personal, ZEN.COM Personal statements; review queue, PIT-38 summary and CSV export | Filing the return, any write access to exchanges or banks |
 | NBP mid exchange rates (art. 11a) | Business crypto activity (PIT-B) |
 | Tax calendar and reminders | Seed phrases, private keys, third-party passwords |
 
