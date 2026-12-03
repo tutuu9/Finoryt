@@ -3,9 +3,9 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { CarryForward } from './carry-forward';
-import { api, ApiError, formatPln, post, type Field, type Snapshot } from '@/lib/api';
-
-const FIELDS: Field[] = ['revenue', 'costsYear', 'costsPrior', 'income', 'excessCosts', 'taxDue'];
+import { Pit38Fields } from './pit38-fields';
+import { api, ApiError, post, type Snapshot } from '@/lib/api';
+import { blockerOperationHrefs } from '@/lib/pit38-details';
 
 export function Summary({ year }: { year: number }) {
   const t = useTranslations('summary');
@@ -41,27 +41,37 @@ export function Summary({ year }: { year: number }) {
   return (
     <section className="space-y-4">
       <h1 className="text-xl font-semibold">{t('title', { year })}</h1>
-      {snapshot === undefined ? null : !snapshot || !r?.fields ? (
+      {snapshot === undefined ? null : !snapshot || !r ? (
         <p className="text-[var(--muted)]">{t('none')}</p>
       ) : (
         <>
           <p className={snapshot.status === 'FINAL' ? 'text-green-600' : 'text-amber-600'}>{snapshot.status === 'FINAL' ? t('final') : t('preliminary')}</p>
           {snapshot.stale && <p className="text-amber-600">{t('stale')}</p>}
-          <dl className="divide-y divide-[var(--muted)]/20 rounded-xl bg-[var(--card)] px-4">
-            {FIELDS.map((f) => (
-              <div key={f} className="flex justify-between gap-4 py-2">
-                <dt className="text-sm">
-                  {r.fieldNumbers?.[f] && <span className="text-[var(--muted)]">poz. {r.fieldNumbers[f]} · </span>}
-                  {r.labelsPl[f]}
-                </dt>
-                <dd className="whitespace-nowrap font-medium tabular-nums">{formatPln(r.fields![f], locale)}</dd>
-              </div>
-            ))}
-          </dl>
+          {r.fields ? <Pit38Fields key={snapshot.id} result={r} fields={r.fields} /> : <p className="text-[var(--muted)]">{t('unavailable')}</p>}
           {r.blockers.length > 0 && (
             <details className="rounded-xl bg-[var(--card)] p-3 text-sm">
-              <summary>{t('blockers')} ({r.blockers.length})</summary>
-              <ul className="mt-2 list-disc pl-5">{r.blockers.slice(0, 20).map((b, i) => <li key={i}>{b.message}</li>)}</ul>
+              <summary className="min-h-11 cursor-pointer py-3">{t('blockers')} ({r.blockers.length})</summary>
+              <ul className="list-disc space-y-2 pl-5">
+                {r.blockers.map((blocker, index) => {
+                  const hrefs = blockerOperationHrefs(blocker.entryIds);
+                  return (
+                    <li key={index}>
+                      {blocker.message}
+                      {hrefs.length > 0 && (
+                        <ul>
+                          {hrefs.map((href, operation) => (
+                            <li key={href}>
+                              <Link href={href} prefetch={false} className="inline-flex min-h-11 items-center text-[var(--accent)] underline underline-offset-2">
+                                {hrefs.length === 1 ? t('openOperation') : t('openNumberedOperation', { number: operation + 1 })}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             </details>
           )}
           {(r.warnings ?? []).length > 0 && (

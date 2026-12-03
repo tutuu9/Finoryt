@@ -3,6 +3,13 @@
     "title": "Finoryt — PIT-38",
     "loading": "Loading…",
     "language": "Language",
+    "locales": { "pl": "Polski", "en": "English" },
+    "theme": {
+      "label": "Theme",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
     "signOut": "Sign out"
   },
   "login": {
@@ -36,8 +43,34 @@
     "preliminary": "Preliminary calculation — not tax advice",
     "stale": "Data changed since the last calculation.",
     "none": "No calculation yet.",
+    "unavailable": "No calculation rules are available for this year.",
     "recalculate": "Recalculate",
     "blockers": "To resolve",
+    "openOperation": "Open operation",
+    "openNumberedOperation": "Open operation {number}",
+    "sourceOperations": "Operations included",
+    "noEntries": "No operations were included in this amount.",
+    "missingEntries": "This saved calculation has no operation breakdown.",
+    "inputAmounts": "Amounts used",
+    "carriedSource": "Source used in this calculation: {source} ({amount}).",
+    "entryKind": {
+      "VC_DISPOSAL_REVENUE": "Disposal revenue",
+      "VC_ACQUISITION_COST": "Acquisition cost",
+      "VC_DISPOSAL_COST": "Disposal cost",
+      "other": "Operation"
+    },
+    "explanation": {
+      "revenue": "Total revenue from disposal of virtual currencies included in this calculation.",
+      "costsYear": "Total acquisition and disposal costs included for this year.",
+      "costsPrior": "Unused costs carried forward from the previous year.",
+      "income": "Revenue minus this year's costs and prior-year costs, with a minimum of zero.",
+      "excessCosts": "This year's costs and prior-year costs minus revenue, with a minimum of zero.",
+      "taxBase": "Income rounded to the nearest whole złoty.",
+      "rate": "Rate applied to the taxable base in this calculation.",
+      "tax": "Taxable base multiplied by the tax rate.",
+      "foreignTax": "Foreign tax credit included in this calculation, capped at the calculated tax.",
+      "taxDue": "Calculated tax minus the foreign tax credit, rounded to the nearest whole złoty."
+    },
     "review": "Operations to review: {count}",
     "openReview": "Review",
     "calculated": "Calculated {date}",
@@ -86,6 +119,7 @@
   },
   "calendar": {
     "title": "Deadlines",
+    "downloadIcs": "Download calendar (.ics)",
     "DOWNLOAD_STATEMENTS": "Download annual statements",
     "FILING_OPENS": "PIT-38 filing opens",
     "REVIEW_OPERATIONS": "Review operations",

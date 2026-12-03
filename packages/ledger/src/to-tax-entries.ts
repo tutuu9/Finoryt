@@ -26,7 +26,7 @@ export function toTaxEntries(
 
   for (const event of events) {
     const localDate = warsawLocalDate(event.occurredAt);
-    if (Number(localDate.slice(0, 4)) !== taxYear) continue;
+    if (Number.parseInt(localDate.slice(0, 4), 10) !== taxYear) continue;
     const classification = classifications.get(event.id);
 
     if (!classification || classification.kind === 'NEEDS_REVIEW' || classification.reviewStatus === 'NEEDS_REVIEW') {

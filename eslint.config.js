@@ -5,6 +5,7 @@ import tseslint from 'typescript-eslint';
 const frameworkImport =
   /^(?:@nestjs\/|@prisma\/|@next\/|(?:nestjs|prisma|\.prisma|next|@finoryt\/database)(?:$|\/)|(?:\.\.\/)+(?:packages\/)?database(?:$|\/))/;
 const frameworkImportMessage = 'Domain packages must not import NestJS, Prisma, or Next.js. See ADR-0001.';
+const decimalConversionMessage = 'Keep domain amounts as Decimal. See ADR-0004.';
 
 export default tseslint.config(
   { ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', 'packages/database/src/generated/**', '**/.next/**', '.claude/**', '**/next-env.d.ts'] },
@@ -29,6 +30,8 @@ export default tseslint.config(
       ],
       'no-restricted-syntax': [
         'error',
+        { selector: 'CallExpression[callee.name="Number"], NewExpression[callee.name="Number"]', message: decimalConversionMessage },
+        { selector: 'CallExpression[callee.property.name="toNumber"], UnaryExpression[operator="+"]', message: decimalConversionMessage },
         { selector: `ImportExpression[source.value=${frameworkImport}]`, message: frameworkImportMessage },
         { selector: `TSImportType[source.value=${frameworkImport}]`, message: frameworkImportMessage },
         {

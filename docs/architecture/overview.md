@@ -39,7 +39,7 @@ flowchart LR
   S --> X[Summary + CSV export]
 ```
 
-Each stage keeps a pointer to the previous one, so any amount on the PIT-38 screen drills down: field → contributing classifications → events → legs → raw record (file + line / API id) → evidence documents.
+The web report opens the included revenue and cost lines from its saved snapshot. One operation can contribute multiple lines, such as a sale and its fee. Follow a line to the operation, classification history, and raw records. Derived fields link to their component amounts. Prior-year costs show the saved carry-forward source. Blockers link to affected operations when the snapshot identifies them. A stale report retains its saved amounts and exchange rates, while the operation details can show later changes.
 
 ## Import pipeline
 

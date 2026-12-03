@@ -1,7 +1,27 @@
 @import 'tailwindcss';
 
-/* Follows the Telegram theme inside the Mini App, the system theme in a browser. */
 :root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --fg: #111111;
+  --muted: #6b7280;
+  --card: #f3f4f6;
+  --accent: #2563eb;
+  --accent-fg: #ffffff;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f1115;
+  --fg: #e5e7eb;
+  --muted: #9ca3af;
+  --card: #1b1f27;
+}
+
+/* Inside the Telegram Mini App the Telegram theme always wins over the saved preference. */
+:root[data-theme='system'],
+:root[data-telegram] {
+  color-scheme: var(--tg-color-scheme, light);
   --bg: var(--tg-theme-bg-color, #ffffff);
   --fg: var(--tg-theme-text-color, #111111);
   --muted: var(--tg-theme-hint-color, #6b7280);
@@ -9,12 +29,14 @@
   --accent: var(--tg-theme-button-color, #2563eb);
   --accent-fg: var(--tg-theme-button-text-color, #ffffff);
 }
+
 @media (prefers-color-scheme: dark) {
-  :root:not([data-telegram]) {
-    --bg: #0f1115;
-    --fg: #e5e7eb;
-    --muted: #9ca3af;
-    --card: #1b1f27;
+  :root[data-theme='system']:not([data-telegram]) {
+    color-scheme: var(--tg-color-scheme, dark);
+    --bg: var(--tg-theme-bg-color, #0f1115);
+    --fg: var(--tg-theme-text-color, #e5e7eb);
+    --muted: var(--tg-theme-hint-color, #9ca3af);
+    --card: var(--tg-theme-secondary-bg-color, #1b1f27);
   }
 }
 body {
