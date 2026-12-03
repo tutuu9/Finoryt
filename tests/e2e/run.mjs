@@ -74,6 +74,9 @@ async function main() {
 
       try {
         compose(project, env, ['up', '--no-build', '--wait', '--wait-timeout', '120']);
+        // Docker is still settling host network interfaces right after the previous stack's teardown and this
+        // stack's start; Chromium aborts in-flight requests with ERR_NETWORK_CHANGED if it starts too early.
+        await new Promise((resolve) => setTimeout(resolve, 10_000));
         const logs = compose(project, env, ['logs', '--no-log-prefix', 'api'], true);
         const token = [...logs.matchAll(/one-time setup token:\s+([\w-]+)/g)].at(-1)?.[1];
         if (!token) throw new Error('The disposable Finoryt API did not generate a setup token.');
