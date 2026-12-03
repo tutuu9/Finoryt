@@ -93,6 +93,7 @@
   },
   "calendar": {
     "title": "Terminy",
+    "downloadIcs": "Pobierz kalendarz (.ics)",
     "DOWNLOAD_STATEMENTS": "Pobierz wyciągi roczne",
     "FILING_OPENS": "Start składania PIT-38",
     "REVIEW_OPERATIONS": "Sprawdź operacje",
