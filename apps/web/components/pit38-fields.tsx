@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { formatPln, type Field, type Snapshot } from '@/lib/api';
-import { entriesByField, operationHref } from '@/lib/pit38-details';
+import { entriesByField, formatDecimal, formatPercent, operationHref } from '@/lib/pit38-details';
 
 const FIELDS: readonly Field[] = [
   'revenue', 'costsYear', 'costsPrior', 'income', 'excessCosts', 'taxBase', 'rate', 'tax', 'foreignTax', 'taxDue',
@@ -34,7 +34,7 @@ export function Pit38Fields({ result, fields }: { result: Snapshot['result']; fi
   const sourceEntries = entriesByField(result.entries);
 
   const formatField = (field: Field, value: string) => field === 'rate'
-    ? new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 20 }).format(Number(value))
+    ? formatPercent(value, locale)
     : formatPln(value, locale);
 
   return (
@@ -82,7 +82,7 @@ export function Pit38Fields({ result, fields }: { result: Snapshot['result']; fi
                                 {row}
                               </Link>
                             ) : <p className={amountRow}>{row}</p>}
-                            {fx && <p className="pb-2 text-xs text-[var(--muted)] tabular-nums">{fx.amount} {fx.currency} × {fx.mid} · NBP {fx.table} ({fx.effectiveDate})</p>}
+                            {fx && <p className="pb-2 text-xs text-[var(--muted)] tabular-nums">{formatDecimal(fx.amount, locale)} {fx.currency} × {formatDecimal(fx.mid, locale)} · NBP {fx.table} ({fx.effectiveDate})</p>}
                           </li>
                         );
                       })}

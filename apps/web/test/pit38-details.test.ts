@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SnapshotEntry } from '../lib/api.js';
-import { blockerOperationHrefs, entriesByField, operationHref } from '../lib/pit38-details.js';
+import { blockerOperationHrefs, entriesByField, formatDecimal, formatPercent, operationHref } from '../lib/pit38-details.js';
 
 describe('PIT-38 field details', () => {
   it('uses only included lines for each field and keeps lines from the same operation', () => {
@@ -47,5 +47,13 @@ describe('PIT-38 field details', () => {
       '/operations/detail?id=synthetic-review',
     ]);
     expect(blockerOperationHrefs()).toEqual([]);
+  });
+
+  it('formats decimal strings and rates per locale without float conversion', () => {
+    expect(formatPercent('0.19', 'en')).toBe('19%');
+    expect(formatPercent('0.195', 'pl')).toBe('19,5 %');
+    expect(formatPercent('1', 'en')).toBe('100%');
+    expect(formatDecimal('12345.678901234567890123', 'en')).toBe('12,345.678901234567890123');
+    expect(formatDecimal('4.2500', 'pl')).toBe('4,2500');
   });
 });

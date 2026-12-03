@@ -26,3 +26,21 @@ export function operationHref(entryId: string): string | null {
 export function blockerOperationHrefs(entryIds: readonly string[] = []): string[] {
   return [...new Set(entryIds.map(operationHref).filter((href) => href !== null))];
 }
+
+/** Locale-formats a decimal string without converting it to a float. */
+export function formatDecimal(value: string, locale: string): string {
+  const negative = value.startsWith('-');
+  const [int = '0', frac = ''] = value.replace('-', '').split('.');
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, locale === 'pl' ? ' ' : ',');
+  return `${negative ? '-' : ''}${grouped}${frac ? (locale === 'pl' ? ',' : '.') + frac : ''}`;
+}
+
+/** Formats a decimal-string ratio such as "0.19" as a percentage ("19%") by shifting the decimal point. */
+export function formatPercent(value: string, locale: string): string {
+  const negative = value.startsWith('-');
+  const [int = '0', frac = ''] = value.replace('-', '').split('.');
+  const digits = `${int}${frac.padEnd(2, '0')}`;
+  const whole = digits.slice(0, int.length + 2).replace(/^0+(?=\d)/, '');
+  const rest = digits.slice(int.length + 2).replace(/0+$/, '');
+  return `${formatDecimal(`${negative ? '-' : ''}${whole}${rest ? `.${rest}` : ''}`, locale)}${locale === 'pl' ? ' %' : '%'}`;
+}
