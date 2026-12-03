@@ -71,6 +71,8 @@ export interface BybitSyncOptions {
   reports?: BybitReportKey[];
   maxWaitMs?: number;
   pollIntervalMs?: number;
+  /** Pause between two Tax API calls. A burst of calls was answered with HTTP 403 "denied access" (2026-12-03). */
+  requestGapMs?: number;
   now?: () => number;
   sleep?: Sleep;
   fetch?: FetchLike;
@@ -83,11 +85,18 @@ export async function syncBybitEu(options: BybitSyncOptions): Promise<void> {
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const reports = options.reports ?? DEFAULT_BYBIT_REPORTS;
   const maxWaitMs = options.maxWaitMs ?? 15 * 60_000;
-  const pollIntervalMs = options.pollIntervalMs ?? 5000;
+  const pollIntervalMs = options.pollIntervalMs ?? 15_000;
+  const requestGapMs = options.requestGapMs ?? 1500;
+  let calls = 0;
+  // Every Tax API call goes through here so calls are spaced out.
+  const call = async <T>(path: string, body: Record<string, string>): Promise<T> => {
+    if (calls++ > 0) await sleep(requestGapMs);
+    return client.call<T>(path, body);
+  };
 
   output.warn('Bybit EU exposes no endpoint to verify API key permissions. Create the key with read-only permissions only.');
 
-  const { registerTime } = await client.call<{ registerTime: string }>(BYBIT_EU_TAX_PATHS.registerTime, {});
+  const { registerTime } = await call<{ registerTime: string }>(BYBIT_EU_TAX_PATHS.registerTime, {});
   const registeredMs = Number(registerTime) * 1000;
   const validRegistration = Number.isFinite(registeredMs) && registeredMs > 0;
   // An explicit --from wins; otherwise start at the registration date reported by Bybit.
@@ -125,7 +134,7 @@ export async function syncBybitEu(options: BybitSyncOptions): Promise<void> {
     const pending: { key: string; dataset: string; queryId: string }[] = [];
     for (const k of keys) {
       try {
-        const { queryId } = await client.call<{ queryId: string }>(BYBIT_EU_TAX_PATHS.create, {
+        const { queryId } = await call<{ queryId: string }>(BYBIT_EU_TAX_PATHS.create, {
           type: k.type,
           number: k.number,
           startTime: String(Math.floor(window.start / 1000)),
@@ -149,7 +158,7 @@ export async function syncBybitEu(options: BybitSyncOptions): Promise<void> {
       await sleep(pollIntervalMs);
       for (const p of [...pending]) {
         try {
-          const { status } = await client.call<{ status: string }>(BYBIT_EU_TAX_PATHS.status, { queryId: p.queryId });
+          const { status } = await call<{ status: string }>(BYBIT_EU_TAX_PATHS.status, { queryId: p.queryId });
           if (status === '0' || status === '1') continue;
           pending.splice(pending.indexOf(p), 1);
           if (status === '2') ready.push(p);
@@ -168,7 +177,7 @@ export async function syncBybitEu(options: BybitSyncOptions): Promise<void> {
     // 3) download finished reports
     for (const p of ready) {
       try {
-        const { url } = await client.call<{ url: string }>(BYBIT_EU_TAX_PATHS.url, { queryId: p.queryId });
+        const { url } = await call<{ url: string }>(BYBIT_EU_TAX_PATHS.url, { queryId: p.queryId });
         const list = parseFileList(url);
         let saved = 0;
         for (const file of list.Files) {

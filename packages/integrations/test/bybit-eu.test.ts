@@ -61,6 +61,7 @@ describe('syncBybitEu', () => {
     const day = 86_400_000;
     const now = Date.parse('2026-03-15T12:00:00Z');
     const created: Record<string, string>[] = [];
+    const sleeps: number[] = [];
     let statusCalls = 0;
     const { fetch } = fakeFetch((call) => {
       if (call.url.hostname.endsWith('amazonaws.com')) return { bytes: new Uint8Array([79, 82, 67]) }; // "ORC"
@@ -86,11 +87,15 @@ describe('syncBybitEu', () => {
       output,
       reports: ['TRADE/1'],
       now: () => now,
-      sleep: noSleep,
+      sleep: async (ms: number) => void sleeps.push(ms),
       fetch,
       logger: silent,
     });
     output.finish();
+    // Every Tax API call after the first waits requestGapMs (default 1.5 s); polling waits 15 s.
+    const apiCalls = 1 + created.length + statusCalls + created.length; // registertime + create + status + url
+    expect(sleeps.filter((ms) => ms === 1500)).toHaveLength(apiCalls - 1);
+    expect(sleeps.filter((ms) => ms === 15_000).length).toBeGreaterThan(0);
 
     // 2026-01-01 → 2026-03-16 (exclusive) = 74 days → two windows (60 + 14)
     expect(created).toEqual([

@@ -20,7 +20,7 @@
 import { Dec, parseDecimal } from '@finoryt/shared';
 import { assignIdempotencyKeys, FIAT_CURRENCIES, type Channel, type EventType, type Leg, type LedgerEvent, type RawRecord } from '@finoryt/ledger';
 
-export const BYBIT_MAPPER_VERSION = '0.1.0';
+export const BYBIT_MAPPER_VERSION = '0.2.0';
 
 type Row = Record<string, unknown>;
 
@@ -140,13 +140,17 @@ export function mapBybitEu(accountId: string, datasets: BybitDatasets): BybitMap
       const quote = asset(text(row, 'QuoteCoin'));
       const price = decimal(row, 'ExecPrice');
       const value = decimal(row, 'ExecValue'); // "Transacted volume": assumed gross amount in the quote coin
-      const side = text(row, 'Side');
+      // Real exports (2026-12-03) use lower-case "buy"/"sell"; the docs show "Buy"/"Sell".
+      const rawSide = text(row, 'Side');
+      const side = rawSide.toLowerCase() === 'buy' ? 'Buy' : rawSide.toLowerCase() === 'sell' ? 'Sell' : undefined;
       const at = instant(row, 'TradeTime');
-      if (side !== 'Buy' && side !== 'Sell') throw new MapError(`unexpected Side ${side}`);
+      if (side === undefined) throw new MapError(`unexpected Side ${rawSide}`);
       if (price.isZero() || price.isNegative()) throw new MapError('ExecPrice must be positive');
-      // The report has no executed quantity; derive it only when the division is exact.
-      const size = value.dividedBy(price);
-      if (!size.times(price).equals(value) || size.decimalPlaces() > 18) {
+      // Real exports carry FilledQty (executed base quantity, not in the docs); otherwise derive it when exact.
+      const filled = optional(row, 'FilledQty');
+      const size = filled !== undefined ? decimal(row, 'FilledQty') : value.dividedBy(price);
+      if (!size.greaterThan(0)) throw new MapError('FilledQty must be positive');
+      if (filled === undefined && (!size.times(price).equals(value) || size.decimalPlaces() > 18)) {
         events.push(event(key, 'UNKNOWN', at, [], 'SPOT', `Bybit trade ${side} ${base}/${quote}: base quantity cannot be derived exactly from ExecValue/ExecPrice — enter it manually.`));
         return;
       }
@@ -218,7 +222,7 @@ export function mapBybitEu(accountId: string, datasets: BybitDatasets): BybitMap
     for (const { row, key } of raw(dataset)) {
       guard(dataset, key, () => {
         const side = optional(row, 'Side');
-        if (side !== undefined && side !== 'Buy') throw new MapError(`unexpected Side ${side}`);
+        if (side !== undefined && side.toLowerCase() !== 'buy') throw new MapError(`unexpected Side ${side}`);
         const fiat = asset(text(row, 'Fiat'));
         if (!FIAT_CURRENCIES.has(fiat)) throw new MapError(`Fiat ${fiat} is not a known fiat currency`);
         const feeText = optional(row, 'Fee');

@@ -17,8 +17,11 @@ export const BYBIT_EU_TAX_PATHS = {
 } as const;
 const ALLOWED_PATHS = new Set<string>(Object.values(BYBIT_EU_TAX_PATHS));
 
-/** 10006 = too many visits (rate limit). Assumption based on Bybit's general error table; not stated in EU docs. */
-const RETRYABLE_CODES = new Set([10006]);
+/**
+ * 10006 = too many visits (rate limit). Assumption based on Bybit's general error table; not stated in EU docs.
+ * 10016 = "Internal System Error", seen on report creation on a real account (2026-12-03); transient.
+ */
+const RETRYABLE_CODES = new Set([10006, 10016]);
 
 const RECV_WINDOW = '10000';
 
