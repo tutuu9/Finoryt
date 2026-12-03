@@ -31,6 +31,8 @@ Art. 2 ust. 2 pkt 26 of the AML act (ustawa z 1 marca 2018 r.), referenced by ar
 
 ⚠ **Stablecoins and MiCA tokens:** whether a given token (e.g. an e-money token like EURC/USDC under MiCA) is a *waluta wirtualna* or e-money is a legal question per token. Finoryt therefore keeps an **asset qualification table** (asset → `VIRTUAL_CURRENCY` | `NOT_VIRTUAL_CURRENCY` | `UNKNOWN`, with source and date). Unknown ⇒ operation goes to review; it is never decided from the ticker or a fiat peg. A change of the AML definition in 2026–2027 must be re-verified on ISAP before enabling a new tax year.
 
+**USDC (decided 2026-12-03, #7, pending advisor confirmation).** USDC is treated as a virtual currency (`basis: assumed` in `packages/ledger/src/assets.ts`), following the common Polish practice for stablecoins: buying USDC for PLN is an acquisition cost, selling it for PLN is revenue, swapping it for another virtual currency is not taxable. Open point: under MiCA USDC is an e-money token, and the AML definition excludes e-money. If an advisor or a KIS interpretation says otherwise, remove the entry; operations then return to review on the next sync. Other stablecoins (USDT, EURC, …) stay `UNKNOWN`.
+
 ## R3. Deductible costs (art. 22 ust. 14–16)
 
 Deductible (*koszty uzyskania przychodów*): **documented expenses directly incurred on acquiring** virtual currency, and **costs related to disposal**, including documented payments to intermediaries (exchanges, VASPs — art. 2 ust. 1 pkt 12 AML act) (S1, S3).

@@ -129,12 +129,13 @@ describe('mapOkxEu', () => {
     const { entries, reviewEventIds } = toTaxEntries(2026, result.events, classifications, fx);
     const r = calculatePit38Crypto({ taxYear: 2026, entries });
     // revenue: 480 + 30 (ETH sell) EUR × 4.25 = 2040.00 + 127.50
-    // costs: 950.005×4.25=4037.52, fee 0.48×4.25=2.04, convert 300×4.25=1275.00, bill-pair 150×4.25=637.50
-    expect(r.fields).toMatchObject({ revenue: '2167.50', costsYear: '5952.06', income: '0.00', excessCosts: '3784.56' });
+    // costs: 950.005×4.25=4037.52, fee 0.48×4.25=2.04, convert 300×4.25=1275.00, bill-pair 150×4.25=637.50,
+    // USDC buy for PLN (USDC is a virtual currency since #7): 10.5 × 3.7 = 38.85
+    expect(r.fields).toMatchObject({ revenue: '2167.50', costsYear: '5990.91', income: '0.00', excessCosts: '3823.41' });
     expect(r.status).toBe('PRELIMINARY');
     // review: crypto fee on the buy, rebate, airdrop, P2P, subtype 236, unpaired and unknown bills,
-    // and the USDC buy (asset not yet qualified); futures bills are DERIVATIVE (excluded, no review)
-    expect(reviewEventIds).toHaveLength(8);
+    // futures bills are DERIVATIVE (excluded, no review)
+    expect(reviewEventIds).toHaveLength(7);
     expect(classifications.get(byRaw('ext:trading-bills:tb-3')!.id)).toMatchObject({ kind: 'DERIVATIVE', reviewStatus: 'AUTO', lines: [] });
   });
 });

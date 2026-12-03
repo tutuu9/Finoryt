@@ -225,8 +225,8 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
     const res = await agent.post('/api/v1/tax-years/2026/calculate').set('Origin', TEST_ORIGIN).expect(201);
     const { result } = res.body;
     // Same numbers as the OKX → ledger → engine unit test (EUR mid 4.2500 from the previous weekday):
-    // revenue (480 + 30) × 4.25; costs 950.005×4.25 + 0.48×4.25 + 300×4.25 + 150×4.25
-    expect(result.fields).toMatchObject({ revenue: '2167.50', costsYear: '5952.06', costsPrior: '0.00', income: '0.00', excessCosts: '3784.56', taxDue: '0' });
+    // revenue (480 + 30) × 4.25; costs 950.005×4.25 + 0.48×4.25 + 300×4.25 + 150×4.25 + USDC buy 10.5×3.7 PLN (#7)
+    expect(result.fields).toMatchObject({ revenue: '2167.50', costsYear: '5990.91', costsPrior: '0.00', income: '0.00', excessCosts: '3823.41', taxDue: '0' });
     expect(res.body.status).toBe('PRELIMINARY');
     expect(result.fieldNumbers.revenue).toBeNull(); // 2026 form not verified: no field numbers
     expect(result.labelsPl.revenue).toBe('Przychód');

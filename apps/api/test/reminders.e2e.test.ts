@@ -24,7 +24,7 @@ describe.skipIf(!dockerAvailable)('reminders', { timeout: 180_000 }, () => {
     const service = new ReminderService(h.prisma, { send: async (id, text) => void sent.push({ id, text }) }, day);
     expect(await service.runDaily()).toEqual({ sent: 2, failed: 0 });
     expect(sent.every((s) => s.id === 7001n)).toBe(true);
-    expect(sent.map((s) => s.text).join('\n')).toContain('Do sprawdzenia: 8');
+    expect(sent.map((s) => s.text).join('\n')).toContain('Do sprawdzenia: 7');
     expect(await service.runDaily()).toEqual({ sent: 0, failed: 0 });
   });
 

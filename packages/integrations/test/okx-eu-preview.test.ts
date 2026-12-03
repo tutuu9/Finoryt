@@ -12,7 +12,7 @@ describe('previewOkx', () => {
     const { summary, summaryPath } = previewOkx(dir);
     expect(summary.eventsByType).toMatchObject({ 'TRADE/SPOT': 4, 'TRADE/CONVERT': 2, 'TRANSFER_IN/NETWORK': 1, 'TRANSFER_OUT/NETWORK': 1 });
     expect(summary.classifications['VC_SELL (AUTO)']).toBe(2);
-    expect(summary.unknownAssets).toEqual({ USDT: 1, USDC: 3 });
+    expect(summary.unknownAssets).toEqual({ USDT: 1 }); // USDC is a virtual currency since #7
     expect(existsSync(join(dir, 'mapped-events.jsonl'))).toBe(true);
     const text = readFileSync(summaryPath, 'utf8');
     for (const value of ['950.005', '95000.5', '0.0015', 'b-fill-1', 'bc1-own-wallet', '2026-03']) expect(text).not.toContain(value);
