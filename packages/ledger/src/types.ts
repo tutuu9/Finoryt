@@ -38,7 +38,7 @@ export type EventType =
   | 'ADJUSTMENT' // manual correction with explicit tax lines
   | 'UNKNOWN';
 
-export type Channel = 'SPOT' | 'CONVERT' | 'P2P' | 'CARD' | 'OTC' | 'EARN' | 'AIRDROP' | 'BONUS' | 'NETWORK' | 'MANUAL';
+export type Channel = 'SPOT' | 'CONVERT' | 'P2P' | 'CARD' | 'OTC' | 'EARN' | 'AIRDROP' | 'BONUS' | 'NETWORK' | 'MANUAL' | 'DERIVATIVE';
 
 export type LegRole = 'IN' | 'OUT' | 'FEE';
 
@@ -98,6 +98,7 @@ export type ClassificationKind =
   | 'FIAT_MOVEMENT'
   | 'FIAT_EXCHANGE' // fiat → fiat (outside the crypto part of PIT-38)
   | 'MANUAL_ADJUSTMENT'
+  | 'DERIVATIVE' // futures/perpetual result: not a virtual-currency disposal, outside poz. 36–45
   | 'NEEDS_REVIEW';
 
 export type ReviewStatus = 'AUTO' | 'NEEDS_REVIEW' | 'MANUAL';

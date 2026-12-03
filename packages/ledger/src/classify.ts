@@ -106,6 +106,20 @@ export function classifyEvent(event: LedgerEvent, ctx: ClassifyContext): Classif
     }
 
     case 'UNKNOWN':
+      if (event.channel === 'DERIVATIVE') {
+        return {
+          eventId: event.id,
+          kind: 'DERIVATIVE',
+          reviewStatus: 'AUTO',
+          ruleId: 'derivative',
+          reasons: [
+            'Futures/perpetual contract result (P&L, fee or funding) — a derivative, not a disposal of virtual currency; excluded from poz. 36–45 (R6).',
+            'Declare derivative income yourself in the other part of PIT-38 if it applies; reclassify if this is not a derivative.',
+          ],
+          lines: [],
+        };
+      }
+      return review(event, 'unknown', ['Unknown operation type.']);
     default:
       return review(event, 'unknown', ['Unknown operation type.']);
   }
@@ -182,7 +196,7 @@ export function applyOverride(event: LedgerEvent, override: ClassificationOverri
   if (override.eventId !== event.id) throw new Error('Override does not belong to this event');
   if (override.reason.trim() === '') throw new Error('A manual classification requires a reason');
   const lines = (override.lines ?? []).map((l, i) => line(event, `manual-${i}`, l.taxKind, l.amount, l.currency));
-  const nonTaxable = ['VC_TO_VC', 'OWN_TRANSFER', 'FIAT_MOVEMENT', 'FIAT_EXCHANGE'] as const;
+  const nonTaxable = ['VC_TO_VC', 'OWN_TRANSFER', 'FIAT_MOVEMENT', 'FIAT_EXCHANGE', 'DERIVATIVE'] as const;
   if ((nonTaxable as readonly string[]).includes(override.kind)) {
     if (lines.length > 0) throw new Error(`${override.kind} cannot carry tax lines`);
   } else if (lines.length === 0) {
