@@ -1,0 +1,50 @@
+x-e2e-image: &e2e-image
+  image: ${FINORYT_E2E_IMAGE:?run pnpm test:e2e}
+
+x-e2e-process: &e2e-process
+  <<: *e2e-image
+  environment:
+    PUBLIC_URL: https://localhost:${FINORYT_E2E_PORT:?run pnpm test:e2e}
+    NODE_OPTIONS: --import=/app/tests/e2e/mock-upstream.mjs
+  depends_on:
+    mock-upstream:
+      condition: service_healthy
+
+services:
+  migrate:
+    <<: *e2e-image
+  api:
+    <<: *e2e-process
+  worker:
+    <<: *e2e-process
+  web:
+    <<: *e2e-image
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3001/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+  bot:
+    <<: *e2e-image
+  caddy:
+    depends_on:
+      web:
+        condition: service_healthy
+    ports: !override
+      - '127.0.0.1:${FINORYT_E2E_PORT:?run pnpm test:e2e}:443'
+    networks:
+      - default
+      - ingress
+  mock-upstream:
+    <<: *e2e-image
+    command: ['node', 'tests/fixtures/synthetic/okx-e2e/server.mjs']
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+networks:
+  default:
+    internal: true
+  ingress:

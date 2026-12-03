@@ -5,6 +5,7 @@
 packages/database/src/generated
 .git
 .github
+.claude
 .env
 .env.*
 !.env.example
@@ -14,3 +15,4 @@ samples-real
 *.xlsx
 *.pdf
 coverage
+test-results

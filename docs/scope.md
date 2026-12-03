@@ -29,6 +29,8 @@ XTB, stocks, ETFs, dividends, PIT-8C; budgets, subscriptions, card spending, net
 
 ## First end-to-end scenario (acceptance criteria)
 
+The first implemented exchange path uses OKX EU sync under [ADR-0010](adr/0010-api-first-exchanges.md). Its browser coverage is described in the [testing strategy](testing-strategy.md#browser-tests). The criteria below describe the file-import path.
+
 "One official export of one exchange → operations → review → calculation → PIT-38 summary" is accepted when:
 
 1. A user creates tax year 2026 and uploads one supported export file of the first adapter (see [first-adapter.md](first-adapter.md)) containing synthetic buys, sells, fees and a deposit.
