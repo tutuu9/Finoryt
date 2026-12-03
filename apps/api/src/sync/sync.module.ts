@@ -19,11 +19,11 @@ import { PRISMA } from '../database.module.js';
 import { CurrentUser } from '../auth/session.guard.js';
 import type { SessionUser } from '../auth/auth.service.js';
 import { JOB_QUEUE, type JobQueue } from '../jobs/job-queue.js';
-import { SYNC_JOB, type SyncJobData, type SyncStats } from './sync.service.js';
+import { SYNC_JOB, SYNC_SOURCES, type SyncJobData, type SyncStats } from './sync.service.js';
 
 /** A run that is still QUEUED/RUNNING after this long is considered dead (crashed worker). */
 export const STALE_AFTER_MS = 2 * 60 * 60 * 1000;
-const SUPPORTED = new Set(['OKX_EU']);
+const SUPPORTED = SYNC_SOURCES;
 
 export interface SyncRunView {
   id: string;
