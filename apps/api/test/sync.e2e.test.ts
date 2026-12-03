@@ -8,7 +8,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { getContainerRuntimeClient } from 'testcontainers';
-import { OkxEuClient } from '@finoryt/integrations';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { BybitEuClient, OkxEuClient } from '@finoryt/integrations';
 import { PgBoss } from 'pg-boss';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -35,6 +37,35 @@ if (!dockerAvailable && process.env.CI) throw new Error('Docker is required for 
 const USER = { email: 'sync-owner@example.test', name: 'Owner', password: 'synthetic sync password 1' };
 const noSleep = async (): Promise<void> => undefined;
 
+// ---- fake Bybit EU Tax API (synthetic): every report is ready at once and has one ORC part file ----
+const bybitEnvelope = (result: unknown): Response => new Response(JSON.stringify({ retCode: 0, retMsg: 'OK', result }), { status: 200 });
+const bybitFetch = async (input: string): Promise<Response> => {
+  const url = new URL(input);
+  if (url.hostname.endsWith('.amazonaws.com')) return new Response(new Uint8Array([79, 82, 67]), { status: 200 }); // "ORC"
+  if (url.pathname.endsWith('/registertime')) return bybitEnvelope({ registerTime: String(Date.parse('2026-04-01T00:00:00Z') / 1000) });
+  if (url.pathname.endsWith('/create')) return bybitEnvelope({ queryId: 'q-1' });
+  if (url.pathname.endsWith('/status')) return bybitEnvelope({ status: '2' });
+  if (url.pathname.endsWith('/url')) return bybitEnvelope({ url: JSON.stringify({ Files: ['r/part-00000.orc', 'r/_SUCCESS'], Basepath: 'https://bucket.s3.eu-central-1.amazonaws.com/' }) });
+  return new Response('not found', { status: 404 });
+};
+const BYBIT_ROWS: Record<string, Record<string, string>[]> = {
+  'trade-1': [
+    { OrderID: 'o-1', TradeID: 'bybit-t-1', Symbol: 'BTCEUR', Side: 'Buy', QuoteCoin: 'EUR', BaseCoin: 'BTC', ExecPrice: '95000', ExecValue: '950', TradingFee: '0.00001', FeeToken: 'BTC', TradeTime: String(Date.parse('2026-04-10T10:00:00Z')) },
+  ],
+  'depositandwithdrawal-3': [
+    { OrderID: 'bybit-f-1', Type: 'DEPOSIT', Fiat: 'EUR', DepositAmount: '1000', FinalAmount: '1000', Fee: '0', PaymentMethods: 'SEPA', OrderTime: String(Date.parse('2026-04-03T08:00:00Z')), CompletedTime: String(Date.parse('2026-04-03T09:00:00Z')) },
+  ],
+};
+/** Stands in for pyarrow: writes the synthetic rows for each downloaded report folder (one window → one folder). */
+const fakeOrcConverter = async (dir: string): Promise<void> => {
+  for (const dataset of readdirSync(dir)) {
+    for (const window of readdirSync(join(dir, dataset))) {
+      mkdirSync(join(dir, dataset), { recursive: true });
+      writeFileSync(join(dir, dataset, `${window}.jsonl`), (BYBIT_ROWS[dataset] ?? []).map((r) => JSON.stringify(r)).join('\n'));
+    }
+  }
+};
+
 describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
   let container: StartedPostgreSqlContainer;
   let prisma: PrismaClient;
@@ -56,6 +87,17 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
     throw new Error('sync did not finish');
   };
 
+  const jobDeps = () => ({
+    prisma,
+    cipher,
+    okxClient: (c: { apiKey: string; apiSecret: string; passphrase?: string }) =>
+      new OkxEuClient({ credentials: { apiKey: c.apiKey, apiSecret: c.apiSecret, passphrase: c.passphrase ?? '' }, fetch: okx.fetch, sleep: noSleep }),
+    bybitClient: (c: { apiKey: string; apiSecret: string }) => new BybitEuClient({ credentials: { apiKey: c.apiKey, apiSecret: c.apiSecret }, fetch: bybitFetch, sleep: noSleep }),
+    bybitFetch,
+    bybitSleep: noSleep,
+    orcConverter: fakeOrcConverter,
+  });
+
   beforeAll(async () => {
     container = await new PostgreSqlContainer('postgres:17-alpine').start();
     const url = container.getConnectionUri();
@@ -76,7 +118,7 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
 
     worker = new PgBoss({ connectionString: url, schema: PGBOSS_SCHEMA });
     await worker.start();
-    await registerJobs(worker, createJobs({ prisma, cipher, okxClient: (c) => new OkxEuClient({ credentials: { apiKey: c.apiKey, apiSecret: c.apiSecret, passphrase: c.passphrase ?? '' }, fetch: okx.fetch, sleep: noSleep }) }));
+    await registerJobs(worker, createJobs(jobDeps()));
 
     userId = (await app.get(AuthService).createUserWithPassword(USER)).id;
     agent = request.agent(app.getHttpServer());
@@ -94,7 +136,10 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
   it('refuses to sync without credentials and for sources without in-app sync', async () => {
     expect(JSON.parse((await agent.post(`/api/v1/accounts/${accountId}/sync`).set('Origin', TEST_ORIGIN).expect(422)).text)).toMatchObject({ code: 'CREDENTIAL_NOT_FOUND' });
     const bybit = (await agent.post('/api/v1/accounts').set('Origin', TEST_ORIGIN).send({ source: 'BYBIT_EU', label: 'Bybit' }).expect(201)).body.id;
-    expect(JSON.parse((await agent.post(`/api/v1/accounts/${bybit}/sync`).set('Origin', TEST_ORIGIN).expect(422)).text)).toMatchObject({ code: 'SOURCE_SYNC_NOT_SUPPORTED' });
+    const mexc = (await agent.post('/api/v1/accounts').set('Origin', TEST_ORIGIN).send({ source: 'MEXC', label: 'MEXC' }).expect(201)).body.id;
+    expect(JSON.parse((await agent.post(`/api/v1/accounts/${mexc}/sync`).set('Origin', TEST_ORIGIN).expect(422)).text)).toMatchObject({ code: 'SOURCE_SYNC_NOT_SUPPORTED' });
+    // Bybit EU is supported now: without keys it is refused for the missing credential only.
+    expect(JSON.parse((await agent.post(`/api/v1/accounts/${bybit}/sync`).set('Origin', TEST_ORIGIN).expect(422)).text)).toMatchObject({ code: 'CREDENTIAL_NOT_FOUND' });
   });
 
   it('first sync stores raw records, events, legs and classifications', async () => {
@@ -133,7 +178,7 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
       expect(JSON.parse((await agent.post(`/api/v1/accounts/${accountId}/sync`).set('Origin', TEST_ORIGIN).expect(409)).text)).toMatchObject({ code: 'SYNC_ALREADY_RUNNING' });
       await expect(prisma.syncRun.create({ data: { userId, accountId, origin: 'API', adapterVersion: 'x' } })).rejects.toMatchObject({ code: 'P2002' });
     } finally {
-      await registerJobs(worker, createJobs({ prisma, cipher, okxClient: (c) => new OkxEuClient({ credentials: { apiKey: c.apiKey, apiSecret: c.apiSecret, passphrase: c.passphrase ?? '' }, fetch: okx.fetch, sleep: noSleep }) }).filter((j) => j.name === 'sync.account'));
+      await registerJobs(worker, createJobs(jobDeps()).filter((j) => j.name === 'sync.account'));
     }
     const pending = await prisma.syncRun.findFirstOrThrow({ where: { accountId, status: { in: ['QUEUED', 'RUNNING'] } } });
     expect(['SUCCEEDED', 'PARTIAL']).toContain((await waitForRun(pending.id)).status);
@@ -267,5 +312,23 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
     expect(after.classifications.length).toBe(3); // full history kept
     const kept = await prisma.classification.findFirstOrThrow({ where: { eventId: decided.id, supersededAt: null } });
     expect(kept.decidedBy).toBe(userId);
+  });
+
+  it('Bybit EU: reports are downloaded, converted from ORC and mapped into the ledger', async () => {
+    const bybit = await prisma.exchangeAccount.findFirstOrThrow({ where: { userId, source: 'BYBIT_EU' } });
+    await agent.put(`/api/v1/accounts/${bybit.id}/credentials`).set('Origin', TEST_ORIGIN).send({ apiKey: 'readonly-bybit-synthetic', apiSecret: 'synthetic-bybit-secret' }).expect(200);
+    const queued = await agent.post(`/api/v1/accounts/${bybit.id}/sync`).set('Origin', TEST_ORIGIN).expect(202);
+    const run = await waitForRun(queued.body.id);
+    expect({ status: run.status, errorCode: run.errorCode, message: (await prisma.syncRun.findUniqueOrThrow({ where: { id: queued.body.id } })).errorMessage }).toEqual({ status: 'SUCCEEDED', errorCode: null, message: null });
+    expect(run.stats).toMatchObject({ rawInserted: 2, eventsInserted: 2, issues: {} });
+    const events = await prisma.ledgerEvent.findMany({ where: { accountId: bybit.id }, include: { classifications: true } });
+    expect(events.map((e) => [e.type, e.classifications[0]?.kind]).sort()).toEqual([
+      ['FIAT_DEPOSIT', 'FIAT_MOVEMENT'],
+      ['TRADE', 'VC_BUY'],
+    ]);
+
+    // Idempotent: a second run adds nothing.
+    const again = await waitForRun((await agent.post(`/api/v1/accounts/${bybit.id}/sync`).set('Origin', TEST_ORIGIN).expect(202)).body.id);
+    expect(again.stats).toMatchObject({ rawInserted: 0, eventsInserted: 0 });
   });
 });

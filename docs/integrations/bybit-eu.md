@@ -64,7 +64,7 @@ Status: **confirmed-docs, not verified on a real file** (#26). Implementation: `
 
 ### In-app sync
 
-Not supported: ORC has no maintained JS reader — see [ADR-0012](../adr/0012-bybit-orc-in-app-sync.md). The API keeps returning `SOURCE_SYNC_NOT_SUPPORTED` for `BYBIT_EU`.
+Supported since 2026-12-03: the worker downloads the ORC reports, converts them with pyarrow (`scripts/orc-to-jsonl.py`, bundled in the Docker image) and maps them with `mapBybitEu` — see [ADR-0012](../adr/0012-bybit-orc-in-app-sync.md) (revision). Observed on a real export: ORC, Snappy compression, Java writer version 7.
 
 ## Known gaps
 
