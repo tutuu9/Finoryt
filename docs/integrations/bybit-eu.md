@@ -76,4 +76,3 @@ Supported since 2026-12-03: the worker downloads the ORC reports, converts them 
 
 - `TRADE/1` rows carry `FilledQty` (executed base quantity), which the docs do not list; the mapper uses it instead of deriving `ExecValue / ExecPrice`. `Side` is lower-case (`buy`/`sell`); the docs show `Buy`/`Sell`. Mapper 0.2.0 accepts both.
 - A burst of report calls (7 creates + status polling every 5 s) was answered with HTTP 403 "You have been denied access" and `retCode 10016 Internal System Error`. Calls are now spaced 1.5 s apart, polling every 15 s, and `10016` is retried. A run where a report failed keeps no `periodTo`, so the next sync fetches that window again.
-
