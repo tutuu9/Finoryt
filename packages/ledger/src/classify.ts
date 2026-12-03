@@ -4,7 +4,7 @@
  * - possibly-deductible costs with an unconfirmed rule (network fees, fiat deposit fees) are NOT deducted
  *   by default — this can only overstate tax, never understate it — and the reason is shown.
  */
-import { parseDecimal } from '@finoryt/shared';
+import { parseQuantity } from '@finoryt/shared';
 import { AssetQualifier, type Qualification } from './assets.js';
 import type { Classification, ClassificationOverride, LedgerEvent, Leg, TaxLine, TaxLineKind } from './types.js';
 
@@ -23,7 +23,7 @@ function review(event: LedgerEvent, ruleId: string, reasons: string[], lines: Ta
 function legsOk(legs: readonly Leg[]): string | undefined {
   for (const leg of legs) {
     try {
-      if (!parseDecimal(leg.quantity, `${leg.role} ${leg.asset}`).greaterThan(0)) return `Leg ${leg.role} ${leg.asset} has a non-positive quantity.`;
+      if (!parseQuantity(leg.quantity, `${leg.role} ${leg.asset}`).greaterThan(0)) return `Leg ${leg.role} ${leg.asset} has a non-positive quantity.`;
     } catch (error) {
       return (error as Error).message;
     }
