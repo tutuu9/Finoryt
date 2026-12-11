@@ -1,6 +1,6 @@
 # ADR-0012: No in-app Bybit EU sync until ORC can be read without heavy native dependencies
 
-Status: Accepted (2026-12-01) — proposed in #26, maintainer may revisit.
+Status: Accepted (2026-12-01); revised 2026-12-03 — in-app sync enabled (see Revision).
 
 ## Context
 
@@ -26,3 +26,12 @@ Options evaluated (npm registry checked 2026-12-01: `orc-js`, `node-orc`, `apach
 
 - Bybit EU users need Python once per sync until this is revisited.
 - The mapper is independent of the transport and can be wired into an upload/import flow without changes.
+
+## Revision (2026-12-03): in-app sync enabled with Python + pyarrow
+
+A real Bybit EU export confirmed the format: ORC written by the Java writer (writer version 7) with **Snappy** compression, one `part-*` file per report window. The maintainer chose the Python sidecar option over a hand-written decoder:
+
+- The runtime image installs `python3` and a virtual environment with `pyarrow==26.0.1` (`/opt/orc`, path in `BYBIT_ORC_PYTHON`).
+- The worker downloads the reports into a private temporary folder, runs `scripts/orc-to-jsonl.py`, maps the JSONL with `mapBybitEu` and deletes the folder.
+- `BYBIT_EU` sync is enabled in the API, web app and bot. Image size grows by roughly 150 MB.
+- Errors: `ORC_CONVERTER_UNAVAILABLE` (Python missing) and `ORC_CONVERSION_FAILED` (file not readable) fail the run without storing data.

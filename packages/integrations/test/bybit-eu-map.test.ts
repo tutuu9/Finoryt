@@ -8,6 +8,21 @@ const result = mapBybitEu('bybit-main', BYBIT_FIXTURE);
 const byRaw = (key: string): LedgerEvent | undefined => result.events.find((e) => e.rawKeys.includes(key) && !e.id.endsWith(':rebate'));
 
 describe('mapBybitEu', () => {
+  it('real export shape (2026-12-03): lower-case side and FilledQty as the executed base quantity', () => {
+    const real = mapBybitEu('bybit-main', {
+      'trade-1': [
+        // synthetic values; field set and value formats copied from a real export
+        { OrderID: '2100000000000000001', TradeID: '2200000000000000001', Symbol: 'USDCPLN', Side: 'buy', BaseCoin: 'USDC', QuoteCoin: 'PLN', ExecPrice: '3.7', ExecValue: '37.37', FilledQty: '10.1', TradingFee: '0.0101', FeeToken: 'USDC', TradeTime: '1764500000000' },
+        { OrderID: '2100000000000000002', TradeID: '2200000000000000002', Symbol: 'USDCPLN', Side: 'sell', BaseCoin: 'USDC', QuoteCoin: 'PLN', ExecPrice: '3.71', ExecValue: '18.55', FilledQty: '5', TradingFee: '0.02', FeeToken: 'PLN', TradeTime: '1764600000000' },
+      ],
+    });
+    expect(real.issues).toEqual([]);
+    expect(real.events.map((e) => [e.type, e.legs])).toEqual([
+      ['TRADE', [{ role: 'OUT', asset: 'PLN', quantity: '37.37' }, { role: 'IN', asset: 'USDC', quantity: '10.1' }, { role: 'FEE', asset: 'USDC', quantity: '0.0101' }]],
+      ['TRADE', [{ role: 'OUT', asset: 'USDC', quantity: '5' }, { role: 'IN', asset: 'PLN', quantity: '18.55' }, { role: 'FEE', asset: 'PLN', quantity: '0.02' }]],
+    ]);
+  });
+
   it('stores every report row as a raw record with a stable key', () => {
     const total = Object.values(BYBIT_FIXTURE).reduce((n, rows) => n + rows.length, 0);
     expect(result.rawRecords).toHaveLength(total);

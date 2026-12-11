@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import process from 'node:process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, URL } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -74,6 +75,9 @@ async function main() {
 
       try {
         compose(project, env, ['up', '--no-build', '--wait', '--wait-timeout', '120']);
+        // Docker is still settling host network interfaces right after the previous stack's teardown and this
+        // stack's start; Chromium aborts in-flight requests with ERR_NETWORK_CHANGED if it starts too early.
+        await delay(10_000);
         const logs = compose(project, env, ['logs', '--no-log-prefix', 'api'], true);
         const token = [...logs.matchAll(/one-time setup token:\s+([\w-]+)/g)].at(-1)?.[1];
         if (!token) throw new Error('The disposable Finoryt API did not generate a setup token.');

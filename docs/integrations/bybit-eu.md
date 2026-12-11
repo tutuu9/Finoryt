@@ -64,10 +64,15 @@ Status: **confirmed-docs, not verified on a real file** (#26). Implementation: `
 
 ### In-app sync
 
-Not supported: ORC has no maintained JS reader — see [ADR-0012](../adr/0012-bybit-orc-in-app-sync.md). The API keeps returning `SOURCE_SYNC_NOT_SUPPORTED` for `BYBIT_EU`.
+Supported since 2026-12-03: the worker downloads the ORC reports, converts them with pyarrow (`scripts/orc-to-jsonl.py`, bundled in the Docker image) and maps them with `mapBybitEu` — see [ADR-0012](../adr/0012-bybit-orc-in-app-sync.md) (revision). Observed on a real export: ORC, Snappy compression, Java writer version 7.
 
 ## Known gaps
 
 - No convert/swap report in the Tax API.
 - No card spending report (crypto card payments) in the Tax API.
 - UI export columns for EU accounts must be verified on a real file.
+
+## Observed on a real account (2026-12-03, structure only)
+
+- `TRADE/1` rows carry `FilledQty` (executed base quantity), which the docs do not list; the mapper uses it instead of deriving `ExecValue / ExecPrice`. `Side` is lower-case (`buy`/`sell`); the docs show `Buy`/`Sell`. Mapper 0.2.0 accepts both.
+- A burst of report calls (7 creates + status polling every 5 s) was answered with HTTP 403 "You have been denied access" and `retCode 10016 Internal System Error`. Calls are now spaced 1.5 s apart, polling every 15 s, and `10016` is retried. A run where a report failed keeps no `periodTo`, so the next sync fetches that window again.

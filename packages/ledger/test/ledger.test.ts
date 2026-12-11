@@ -23,7 +23,8 @@ describe('AssetQualifier', () => {
     expect(ctx.assets.qualify('BTC')).toBe('VIRTUAL_CURRENCY');
     expect(ctx.assets.entry('BTC')?.basis).toBe('assumed');
     expect(ctx.assets.qualify('USDT')).toBe('UNKNOWN');
-    expect(ctx.assets.qualify('USDC')).toBe('UNKNOWN');
+    expect(ctx.assets.qualify('USDC')).toBe('VIRTUAL_CURRENCY'); // maintainer decision #7
+    expect(ctx.assets.qualify('USDT')).toBe('UNKNOWN');
   });
 });
 
@@ -184,5 +185,13 @@ describe('ledger → tax engine', () => {
     const { entries } = toTaxEntries(2026, usd, classifyAll(usd), fx);
     const r = calculatePit38Crypto({ taxYear: 2026, entries });
     expect(r.blockers.map((b) => b.code)).toContain('MISSING_RATE');
+  });
+});
+
+describe('classifyEvent: derivatives', () => {
+  it('a DERIVATIVE-channel event is excluded automatically; other unknown events still need review', () => {
+    const legs = [{ role: 'OUT' as const, asset: 'USDC', quantity: '1.5' }];
+    expect(classifyEvent(ev({ type: 'UNKNOWN', channel: 'DERIVATIVE', legs }), ctx)).toMatchObject({ kind: 'DERIVATIVE', reviewStatus: 'AUTO', ruleId: 'derivative', lines: [] });
+    expect(classifyEvent(ev({ type: 'UNKNOWN', legs }), ctx)).toMatchObject({ kind: 'NEEDS_REVIEW', ruleId: 'unknown' });
   });
 });

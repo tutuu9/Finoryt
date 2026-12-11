@@ -55,7 +55,24 @@ describe('mapOkxEu', () => {
     });
   });
 
-  it('derivative trading bills go to review instead of being dropped', () => {
+  it('fiat deposits/withdrawals exist only as funding bills; data migration bills are internal', () => {
+    const fiat = mapOkxEu('okx-main', {
+      'funding-bills': [
+        { billId: 'pln-1', ccy: 'PLN', balChg: '100', bal: '100', type: '1', ts: '1767261600000', notes: 'Deposit' },
+        { billId: 'pln-2', ccy: 'PLN', balChg: '-40', bal: '60', type: '2', ts: '1767348000000', notes: 'Withdrawal' },
+        { billId: 'mig-1', ccy: 'PLN', balChg: '-60', bal: '0', type: '326', ts: '1767434400000', notes: 'Data migration out' },
+        { billId: 'mig-2', ccy: 'PLN', balChg: '60', bal: '60', type: '327', ts: '1767434400000', notes: 'Data migration in' },
+      ],
+    });
+    expect(fiat.events.map((e) => [e.type, e.legs])).toEqual([
+      ['FIAT_DEPOSIT', [{ role: 'IN', asset: 'PLN', quantity: '100' }]],
+      ['FIAT_WITHDRAWAL', [{ role: 'OUT', asset: 'PLN', quantity: '40' }]],
+    ]);
+    expect(fiat.skipped).toEqual({ 'funding-bills: type 326 internal move between own accounts': 1, 'funding-bills: type 327 internal move between own accounts': 1 });
+  });
+
+  it('derivative trading bills are kept as DERIVATIVE events instead of being dropped', () => {
+    expect(byRaw('ext:trading-bills:tb-3')?.channel).toBe('DERIVATIVE');
     expect(byRaw('ext:trading-bills:tb-2')).toBeUndefined();
     expect(byRaw('ext:trading-bills:tb-3')).toMatchObject({ type: 'UNKNOWN', legs: [{ role: 'OUT', asset: 'USDC', quantity: '1.25' }] });
     expect(byRaw('ext:trading-bills:tb-4')).toMatchObject({ type: 'UNKNOWN', legs: [{ role: 'IN', asset: 'USDC', quantity: '0.0123' }] });
@@ -112,11 +129,13 @@ describe('mapOkxEu', () => {
     const { entries, reviewEventIds } = toTaxEntries(2026, result.events, classifications, fx);
     const r = calculatePit38Crypto({ taxYear: 2026, entries });
     // revenue: 480 + 30 (ETH sell) EUR × 4.25 = 2040.00 + 127.50
-    // costs: 950.005×4.25=4037.52, fee 0.48×4.25=2.04, convert 300×4.25=1275.00, bill-pair 150×4.25=637.50
-    expect(r.fields).toMatchObject({ revenue: '2167.50', costsYear: '5952.06', income: '0.00', excessCosts: '3784.56' });
+    // costs: 950.005×4.25=4037.52, fee 0.48×4.25=2.04, convert 300×4.25=1275.00, bill-pair 150×4.25=637.50,
+    // USDC buy for PLN (USDC is a virtual currency since #7): 10.5 × 3.7 = 38.85
+    expect(r.fields).toMatchObject({ revenue: '2167.50', costsYear: '5990.91', income: '0.00', excessCosts: '3823.41' });
     expect(r.status).toBe('PRELIMINARY');
     // review: crypto fee on the buy, rebate, airdrop, P2P, subtype 236, unpaired and unknown bills,
-    // the USDC buy (asset not yet qualified) and two futures bills
-    expect(reviewEventIds).toHaveLength(10);
+    // futures bills are DERIVATIVE (excluded, no review)
+    expect(reviewEventIds).toHaveLength(7);
+    expect(classifications.get(byRaw('ext:trading-bills:tb-3')!.id)).toMatchObject({ kind: 'DERIVATIVE', reviewStatus: 'AUTO', lines: [] });
   });
 });

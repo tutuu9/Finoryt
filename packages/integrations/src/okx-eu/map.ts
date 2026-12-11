@@ -7,8 +7,9 @@
  * |----------------------|---------------------|-----------------------------------------------------|
  * | Spot trades          | spot-fills          | trading-bills (same trades as balance changes)       |
  * | Convert              | convert-history     | funding-bills 272/273/200 that match a convert trade |
- * | Crypto deposits      | deposits            | funding-bills type 1                                 |
- * | Crypto withdrawals   | withdrawals (+fee)  | funding-bills types 2, 13, 221, 222                  |
+ * | Crypto deposits      | deposits            | funding-bills type 1 (crypto)                        |
+ * | Crypto withdrawals   | withdrawals (+fee)  | funding-bills types 2, 13, 221, 222 (crypto)         |
+ * | Fiat deposits/wdr.   | funding-bills 1 / 2 | — (fiat is not in the crypto deposit/withdrawal API)  |
  * | Rewards / P2P / misc | funding-bills       | —                                                    |
  * | Derivatives P&L      | trading-bills       | — (FUTURES/SWAP/OPTION/MARGIN bills → review)        |
  * Internal moves between own OKX accounts (funding↔trading, earn subscription/redemption) create no event.
@@ -18,7 +19,7 @@
 import { Dec, parseDecimal } from '@finoryt/shared';
 import { assignIdempotencyKeys, FIAT_CURRENCIES, type Channel, type EventType, type Leg, type LedgerEvent, type RawRecord } from '@finoryt/ledger';
 
-export const OKX_MAPPER_VERSION = '0.2.0';
+export const OKX_MAPPER_VERSION = '0.3.0';
 
 type Row = Record<string, unknown>;
 
@@ -64,6 +65,8 @@ const BILL_INTERNAL = new Set([
   '75', '76', '80', '82', '137', '160', '163', '202', '203', '205', '207', '210', '225', '226', '228',
   '240', '241', '249', '250', '252', '304', '305', '306', '339', '340', '341', '342', '348', '349',
   '175', '177', '178', '180', '212', '215',
+  // 326/327 "Data migration out/in": OKX moving the same balance between its own ledgers (seen 2026-12-03).
+  '326', '327',
 ]);
 /** Income-like credits: always manual review (R6). */
 const BILL_REWARD = new Set([
@@ -244,6 +247,13 @@ export function mapOkxEu(accountId: string, datasets: OkxDatasets): OkxMapResult
   for (const { row, key } of raw('funding-bills')) {
     guard('funding-bills', key, () => {
       const type = text(row, 'type');
+      const billCcy = asset(text(row, 'ccy'));
+      if ((type === '1' || type === '2') && FIAT_CURRENCIES.has(billCcy)) {
+        const chg = decimal(row, 'balChg');
+        if (chg.isZero()) return skip('funding-bills: fiat bill with zero balance change');
+        events.push(event(key, chg.isNegative() ? 'FIAT_WITHDRAWAL' : 'FIAT_DEPOSIT', instant(row, 'ts'), [{ role: chg.isNegative() ? 'OUT' : 'IN', asset: billCcy, quantity: str(chg) }], 'NETWORK'));
+        return;
+      }
       if (BILL_COVERED.has(type)) return skip(`funding-bills: type ${type} covered by deposit/withdrawal history`);
       if (BILL_INTERNAL.has(type)) return skip(`funding-bills: type ${type} internal move between own accounts`);
       if (BILL_CONVERT.has(type)) return void convertBills.push({ row, key });
@@ -319,7 +329,7 @@ export function mapOkxEu(accountId: string, datasets: OkxDatasets): OkxMapResult
           'UNKNOWN',
           instant(row, 'ts'),
           [{ role: change.isNegative() ? 'OUT' : 'IN', asset: asset(text(row, 'ccy')), quantity: str(change) }],
-          undefined,
+          'DERIVATIVE',
           `OKX ${instType} bill (type ${type}, subType ${subType}): derivative P&L, funding fee or fee — not calculated automatically; review its tax treatment.`,
         ),
       );
