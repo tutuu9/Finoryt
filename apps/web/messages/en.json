@@ -90,10 +90,25 @@
     "currency": "Currency",
     "lineKind": "Amount type",
     "save": "Save",
-    "saved": "Saved.",
-    "failed": "Could not save",
+    "saved": "Classification saved. Recalculate the report to see the change.",
+    "failed": "Could not save. Check the amounts and enter a reason of at least three characters.",
     "back": "Back",
-    "details": "Details"
+    "details": "Details",
+    "change": "Change classification",
+    "choose": "Choose a classification",
+    "kinds": {
+      "VC_BUY": "Purchase of virtual currency",
+      "VC_SELL": "Sale of virtual currency",
+      "VC_TO_VC": "Crypto-to-crypto exchange",
+      "VC_PAYMENT": "Payment with virtual currency",
+      "OWN_TRANSFER": "Transfer between own accounts",
+      "FIAT_MOVEMENT": "Fiat deposit or withdrawal",
+      "FIAT_EXCHANGE": "Fiat currency exchange",
+      "DERIVATIVE": "Derivative",
+      "MANUAL_ADJUSTMENT": "Manual adjustment"
+    },
+    "addLine": "Add amount",
+    "removeLine": "Remove amount {number}"
   },
   "accounts": {
     "title": "Exchanges and API keys",
@@ -115,7 +130,16 @@
     "telegramLink": "Link Telegram",
     "telegramOpen": "Open the bot and link (code valid 10 minutes)",
     "telegramSend": "Send to the bot:",
-    "telegramLinked": "Telegram is linked."
+    "telegramLinked": "Telegram is linked.",
+    "httpsRequired": "Open Finoryt over HTTPS to enter API keys.",
+    "coverage": "Sync coverage",
+    "rangeHint": "Dates show the first and last observed records in Warsaw time. There may be gaps between them.",
+    "lastSync": "Last completed sync on {date}",
+    "noSync": "No completed sync yet.",
+    "records": "Records stored · {count}",
+    "noDates": "Dates unavailable",
+    "coverageFailed": "Could not load coverage. Close and reopen this section to retry.",
+    "loading": "Loading…"
   },
   "calendar": {
     "title": "Deadlines",
@@ -140,7 +164,11 @@
     "count": "Operations: {count}",
     "prev": "Previous",
     "next": "Next",
-    "add": "Manual operation"
+    "add": "Manual operation",
+    "account": "Account",
+    "allAccounts": "All accounts",
+    "loadError": "Could not load operations.",
+    "retry": "Try again"
   },
   "detail": {
     "back": "Operations",

@@ -1,26 +1,32 @@
 'use client';
-import Link from 'next/link';
+import { BackLink } from './back-link';
+import { Decision } from './decision';
+import { EventLoadError } from './event-pages';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { api, ApiError, del, formatPln, post, type EventDetail } from '@/lib/api';
 
 const input = 'w-full rounded-md bg-transparent p-2 ring-1 ring-[var(--muted)]/30';
 
-export function OperationDetail({ id }: { id: string }) {
+export function OperationDetail({ id, reviewPage }: { id: string; reviewPage: number }) {
   const t = useTranslations('detail');
+  const review = useTranslations('review');
   const locale = useLocale();
   const [event, setEvent] = useState<EventDetail | null | undefined>(undefined);
   const [msg, setMsg] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const path = `/api/v1/events/${encodeURIComponent(id)}`;
 
   const load = useCallback(async () => {
+    setFailed(false);
+    if (!id) return setEvent(null);
     try {
       setEvent(await api<EventDetail>(path));
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) setEvent(null);
-      else throw e;
+      else setFailed(true);
     }
-  }, [path]);
+  }, [id, path]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -45,20 +51,30 @@ export function OperationDetail({ id }: { id: string }) {
     }
   };
 
+  if (failed) return (
+    <>
+      <BackLink href="/operations">{t('back')}</BackLink>
+      <EventLoadError retry={load} />
+    </>
+  );
   if (event === undefined) return null;
-  const year = event?.occurredAt.slice(0, 4);
+  const year = event?.localDate.slice(0, 4);
   if (event === null)
     return (
       <section className="space-y-3">
-        <Link href="/operations" className="text-sm text-[var(--accent)]">← {t('back')}</Link>
+        <BackLink href="/operations">{t('back')}</BackLink>
         <p className="text-[var(--muted)]">{t('notFound')}</p>
       </section>
     );
 
   const manual = event.channel === 'MANUAL';
   return (
-    <section className="space-y-3">
-      <Link href={`/operations?year=${year}`} className="text-sm text-[var(--accent)]">← {t('back')}</Link>
+    <section className="space-y-3 wrap-anywhere">
+      {Number.isSafeInteger(reviewPage) && reviewPage > 0 ? (
+        <BackLink href={`/review?year=${year}&page=${reviewPage}`}>{review('title')}</BackLink>
+      ) : (
+        <BackLink href={`/operations?year=${year}`}>{t('back')}</BackLink>
+      )}
       <h1 className="text-xl font-semibold">
         {event.type}
         {event.channel ? ` · ${event.channel}` : ''}
@@ -91,6 +107,17 @@ export function OperationDetail({ id }: { id: string }) {
           </li>
         ))}
       </ol>
+
+      {event.status === 'ACTIVE' && (
+        <details key={event.classificationHistory.length} className="rounded-xl bg-[var(--card)] px-3 pb-2 text-sm">
+          <summary className="min-h-11 cursor-pointer pt-3 font-medium text-[var(--accent)]">{review('change')}</summary>
+          <Decision id={event.id} onDone={(updated) => {
+            setEvent(updated);
+            setMsg(review('saved'));
+          }} />
+        </details>
+      )}
+      {msg && <p role="status" className="text-sm text-[var(--muted)]">{msg}</p>}
 
       <h2 className="font-medium">{t('conversion')}</h2>
       <div className="rounded-xl bg-[var(--card)] p-3 text-sm">
@@ -133,7 +160,6 @@ export function OperationDetail({ id }: { id: string }) {
           )}
         </>
       )}
-      {msg && <p className="text-sm text-[var(--muted)]">{msg}</p>}
     </section>
   );
 }

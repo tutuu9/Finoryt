@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import { BackLink } from './back-link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -11,7 +11,7 @@ const input = 'w-full rounded-md bg-transparent p-2 ring-1 ring-[var(--muted)]/3
 const dec = (v: FormDataEntryValue | null) => String(v ?? '').trim().replace(',', '.');
 const up = (v: FormDataEntryValue | null) => String(v ?? '').trim().toUpperCase();
 
-export function ManualOperation() {
+export function ManualOperation({ year }: { year?: string }) {
   const t = useTranslations('manual');
   const router = useRouter();
   const [type, setType] = useState<(typeof TYPES)[number]>('ADJUSTMENT');
@@ -44,7 +44,7 @@ export function ManualOperation() {
 
   return (
     <section className="space-y-3">
-      <Link href="/operations" className="text-sm text-[var(--accent)]">← {t('back')}</Link>
+      <BackLink href={year ? `/operations?year=${encodeURIComponent(year)}` : '/operations'}>{t('back')}</BackLink>
       <h1 className="text-xl font-semibold">{t('title')}</h1>
       <p className="text-sm text-[var(--muted)]">{t('hint')}</p>
       <form action={submit} className="space-y-2 text-sm">

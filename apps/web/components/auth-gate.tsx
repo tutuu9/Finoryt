@@ -9,7 +9,18 @@ import { useTranslations } from 'next-intl';
 import { ApiError, api, post } from '@/lib/api';
 import { MIN_PASSWORD_LENGTH, readSetupForm, setupErrorKey } from '@/lib/setup';
 
-type TelegramWebApp = { initData: string; ready(): void; expand(): void };
+type TelegramWebApp = {
+  initData: string;
+  ready(): void;
+  expand(): void;
+  isVersionAtLeast?(version: string): boolean;
+  BackButton?: {
+    show(): void;
+    hide(): void;
+    onClick(handler: () => void): void;
+    offClick(handler: () => void): void;
+  };
+};
 declare global {
   interface Window {
     Telegram?: { WebApp?: TelegramWebApp };
@@ -24,9 +35,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       const tg = window.Telegram?.WebApp;
-      if (tg?.initData) document.documentElement.dataset.telegram = '1';
-      tg?.ready();
-      tg?.expand();
+      if (tg?.initData) {
+        document.documentElement.dataset.telegram = '1';
+        tg.ready();
+        tg.expand();
+      }
       try {
         await api('/api/v1/me');
         return setState('in');

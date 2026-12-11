@@ -90,10 +90,25 @@
     "currency": "Waluta",
     "lineKind": "Rodzaj kwoty",
     "save": "Zapisz",
-    "saved": "Zapisano.",
-    "failed": "Nie udało się zapisać",
+    "saved": "Zapisano kwalifikację. Przelicz raport, aby zobaczyć zmianę.",
+    "failed": "Nie udało się zapisać. Sprawdź kwoty i wpisz uzasadnienie o długości co najmniej trzech znaków.",
     "back": "Wstecz",
-    "details": "Szczegóły"
+    "details": "Szczegóły",
+    "change": "Zmień kwalifikację",
+    "choose": "Wybierz kwalifikację",
+    "kinds": {
+      "VC_BUY": "Zakup waluty wirtualnej",
+      "VC_SELL": "Sprzedaż waluty wirtualnej",
+      "VC_TO_VC": "Wymiana walut wirtualnych",
+      "VC_PAYMENT": "Płatność walutą wirtualną",
+      "OWN_TRANSFER": "Przelew między własnymi kontami",
+      "FIAT_MOVEMENT": "Wpłata lub wypłata waluty tradycyjnej",
+      "FIAT_EXCHANGE": "Wymiana walut tradycyjnych",
+      "DERIVATIVE": "Instrument pochodny",
+      "MANUAL_ADJUSTMENT": "Korekta ręczna"
+    },
+    "addLine": "Dodaj kwotę",
+    "removeLine": "Usuń kwotę nr {number}"
   },
   "accounts": {
     "title": "Giełdy i klucze API",
@@ -115,7 +130,16 @@
     "telegramLink": "Połącz z Telegramem",
     "telegramOpen": "Otwórz bota i połącz (kod ważny 10 minut)",
     "telegramSend": "Wyślij botowi:",
-    "telegramLinked": "Telegram jest połączony."
+    "telegramLinked": "Telegram jest połączony.",
+    "httpsRequired": "Otwórz Finoryt przez HTTPS, aby wprowadzić klucze API.",
+    "coverage": "Zakres synchronizacji",
+    "rangeHint": "Daty wskazują pierwszy i ostatni zaobserwowany wpis według czasu warszawskiego. Między nimi mogą występować luki.",
+    "lastSync": "Ostatnia zakończona synchronizacja · {date}",
+    "noSync": "Brak zakończonych synchronizacji.",
+    "records": "Zapisane rekordy · {count}",
+    "noDates": "Brak informacji o datach",
+    "coverageFailed": "Nie udało się pobrać zakresu. Zamknij i otwórz tę sekcję, aby spróbować ponownie.",
+    "loading": "Ładowanie…"
   },
   "calendar": {
     "title": "Terminy",
@@ -140,7 +164,11 @@
     "count": "Operacji: {count}",
     "prev": "Poprzednia",
     "next": "Następna",
-    "add": "Operacja ręczna"
+    "add": "Operacja ręczna",
+    "account": "Konto",
+    "allAccounts": "Wszystkie konta",
+    "loadError": "Nie udało się wczytać operacji.",
+    "retry": "Spróbuj ponownie"
   },
   "detail": {
     "back": "Operacje",

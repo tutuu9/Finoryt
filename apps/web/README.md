@@ -5,7 +5,11 @@ Next.js 16 web app and **Telegram Mini App** (ADR-0011). The system theme follow
 - `/api/*` is proxied to the API (`API_URL`, default `http://127.0.0.1:3000`), so session cookies are first-party.
 - Sign-in: inside Telegram via the Mini App `initData` (`/api/auth/sign-in/telegram`, validated on the server); in a browser with email + password.
 - Language and theme controls are available before and after sign-in. The browser remembers the selected language and the system, light or dark theme. The initial language follows next-intl's cookie and browser detection, with Polish as the fallback. Official PIT-38 field names stay Polish.
-- Screens: PIT-38 summary (`/`, `?year=`) with recalculation, blockers and review count; review queue (`/review`) with manual decisions.
+- Open a blocker or an included amount on the PIT-38 summary (`/?year=2025`) to inspect the operation and its history. The saved calculation stays unchanged until you recalculate.
+- Filter `/operations` by account, type, status or search text. The operations list and `/review` queue show 50 items per page. Dates used for tax years follow Warsaw time.
+- Change a classification from either the queue or an active operation's detail page. Pick a classification, give a reason and enter all applicable amounts (up to 20 lines). The new decision replaces the previous set of lines. Use the reset form to restore the automatic classification.
+- On `/accounts`, key entry requires HTTPS. Expand sync coverage for stored counts, observed date ranges and adapter limits. The range can contain gaps. Datasets without dates still show counts.
+- In the Mini App, the [Telegram BackButton](https://core.telegram.org/bots/webapps#backbutton) follows the on-screen back link, including on direct launches. The layout uses the SDK's stable viewport height and safe-area insets.
 - The deadlines panel downloads the selected tax year's `.ics` file for calendar import. Dates are all-day Polish calendar dates and unverified deadlines include a note in the file.
 
 ```powershell
