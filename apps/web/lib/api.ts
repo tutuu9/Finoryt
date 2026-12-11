@@ -59,6 +59,7 @@ export interface EventSummary {
   channel: string | null;
   status?: string;
   occurredAt: string;
+  localDate: string;
   legs: { role: string; asset: string; quantity: string }[];
   classification: { kind: string; reviewStatus: string; reasons: string[] } | null;
 }

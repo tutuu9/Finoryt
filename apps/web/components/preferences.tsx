@@ -31,7 +31,7 @@ export function Preferences({ initialTheme }: { initialTheme: ThemePreference })
   const [inTelegram, setInTelegram] = useState(false);
 
   useEffect(() => {
-    const tg = (window as { Telegram?: { WebApp?: { initData?: string } } }).Telegram?.WebApp;
+    const tg = window.Telegram?.WebApp;
     setInTelegram(Boolean(tg?.initData));
   }, []);
 

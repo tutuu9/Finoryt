@@ -39,7 +39,7 @@ export function Summary({ year }: { year: number }) {
 
   const r = snapshot?.result;
   return (
-    <section className="space-y-4">
+    <section className="space-y-4 wrap-anywhere">
       <h1 className="text-xl font-semibold">{t('title', { year })}</h1>
       {snapshot === undefined ? null : !snapshot || !r ? (
         <p className="text-[var(--muted)]">{t('none')}</p>
@@ -86,7 +86,7 @@ export function Summary({ year }: { year: number }) {
         {review > 0 && <Link href={`/review?year=${year}`} className="text-[var(--accent)]">{t('openReview')} →</Link>}
       </div>
       <Link href={`/operations?year=${year}`} className="block rounded-xl bg-[var(--card)] p-3 text-[var(--accent)]">{t('operations')}</Link>
-      <Link href="/accounts" className="block rounded-xl bg-[var(--card)] p-3 text-[var(--accent)]">{t('accounts')}</Link>
+      <Link href={`/accounts?year=${year}`} className="block rounded-xl bg-[var(--card)] p-3 text-[var(--accent)]">{t('accounts')}</Link>
       {snapshot?.id && (
         <div className="flex gap-3 rounded-xl bg-[var(--card)] p-3 text-sm">
           <span>{t('export')}:</span>

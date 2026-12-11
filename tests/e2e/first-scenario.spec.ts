@@ -214,6 +214,10 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
       eventsExisting: 1,
     });
     await expect(account.getByText(/SUCCEEDED.*\+0/)).toBeVisible();
+    await account.getByText(messages.accounts.coverage, { exact: true }).click();
+    const fills = account.getByRole('listitem').filter({ hasText: 'spot-fills' });
+    await expect(fills).toContainText(messages.accounts.records.replace('{count}', '3'));
+    await expect(fills).toContainText(new Date('2025-03-10T10:00:00Z').toLocaleDateString(language, { timeZone: 'Europe/Warsaw' }));
   });
 
   await test.step('calculate a preliminary report and inspect normalized source records', async () => {
@@ -231,12 +235,21 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     await expect(page.getByText(messages.summary.preliminary, { exact: true })).toBeVisible();
     await page.getByText(messages.summary.blockers + ' (1)', { exact: true }).click();
     await expect(page.getByText('is not classified yet.', { exact: false })).toBeVisible();
+    await page.getByRole('link', { name: messages.summary.openOperation, exact: true }).click();
+    await expect(page.getByRole('heading', { name: /UNKNOWN · P2P/ })).toBeVisible();
+    await page.goto(home);
 
     await page.getByRole('link', { name: messages.summary.operations, exact: true }).click();
     await expect(
       page.getByRole('heading', { name: messages.operations.title.replace('{year}', String(year)) }),
     ).toBeVisible();
     await expect(page.getByText(messages.operations.count.replace('{count}', '4'), { exact: true })).toBeVisible();
+    await page.getByRole('combobox', { name: messages.operations.account, exact: true }).selectOption({ index: 1 });
+    const type = page.getByRole('combobox', { name: messages.operations.type, exact: true });
+    await type.selectOption('FEE');
+    await expect(page.getByText(messages.operations.count.replace('{count}', '0'), { exact: true })).toBeVisible();
+    await type.selectOption('TRADE');
+    await expect(page.getByText(messages.operations.count.replace('{count}', '2'), { exact: true })).toBeVisible();
     await page.getByRole('link').filter({ hasText: 'VC_BUY (AUTO)' }).click();
     await page.getByText(messages.detail.raw + ' (1)', { exact: true }).click();
     await expect(page.getByText('spot-fills · synthetic-buy', { exact: false })).toBeVisible();
@@ -319,6 +332,24 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     }
     expect(detail).toHaveLength(5);
     expect(detail.every((row) => row[column('account')] === "'" + accountLabel + ' (OKX_EU)')).toBe(true);
+
+    await costField.locator('summary').click();
+    await costField.getByRole('link').filter({ hasText: language === 'pl' ? '20,00 zł' : '20.00 zł' }).click();
+    await expect(page.getByText(reviewReason, { exact: true })).toBeVisible();
+    const decision = page.locator('details').filter({ hasText: messages.review.change });
+    await decision.locator('summary').click();
+    await decision.getByRole('combobox', { name: messages.review.kind }).selectOption('MANUAL_ADJUSTMENT');
+    await decision.getByPlaceholder(messages.review.amount).fill('18,25');
+    await decision.getByRole('button', { name: messages.review.addLine, exact: false }).click();
+    await decision.getByPlaceholder(messages.review.amount).last().fill('1.75');
+    await decision.getByPlaceholder(messages.review.reason).fill('Synthetic split into two costs.');
+    await decision.getByRole('button', { name: messages.review.save, exact: true }).click();
+    await expect(page.getByText(messages.review.saved, { exact: true })).toBeVisible();
+    await expect(page.getByText(messages.detail.superseded, { exact: true })).toHaveCount(2);
+    await expect(page.getByText('VC_ACQUISITION_COST 18.25 PLN · VC_DISPOSAL_COST 1.75 PLN')).toBeVisible();
+    await page.goto(home);
+    await expect(page.getByText(messages.summary.stale, { exact: true })).toBeVisible();
+    expect((await calculate(page, messages.summary.recalculate)).result.fields).toEqual(finalFields);
   });
 
   await test.step('keep the 2026 report provisional and show that a rate is missing', async () => {
