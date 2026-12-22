@@ -10,10 +10,18 @@ const TYPES = ['', 'TRADE', 'TRANSFER_IN', 'TRANSFER_OUT', 'FIAT_DEPOSIT', 'FIAT
 const REVIEW = ['', 'NEEDS_REVIEW', 'AUTO', 'MANUAL'];
 const field = 'min-h-11 min-w-0 rounded-md bg-[var(--bg)] p-2 ring-1 ring-[var(--muted)]/30';
 
-export function Operations({ year }: { year: number }) {
+const known = (values: readonly string[], value: string | undefined): string => (value !== undefined && values.includes(value) ? value : '');
+
+export interface OperationFilters {
+  type?: string;
+  review?: string;
+  q?: string;
+}
+
+export function Operations({ year, initial = {} }: { year: number; initial?: OperationFilters }) {
   const t = useTranslations('operations');
   const locale = useLocale();
-  const [filters, setFilters] = useState({ type: '', review: '', accountId: '', q: '', sort: '-occurredAt' });
+  const [filters, setFilters] = useState({ type: known(TYPES, initial.type), review: known(REVIEW, initial.review), accountId: '', q: typeof initial.q === 'string' ? initial.q.slice(0, 100) : '', sort: '-occurredAt' });
   const [page, setPage] = useState(1);
   const [accounts, setAccounts] = useState<{ id: string; label: string; source: string }[]>([]);
   useEffect(() => {

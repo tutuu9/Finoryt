@@ -79,7 +79,9 @@
     "export": "CSV export",
     "exportSummary": "summary",
     "exportDetail": "detail",
-    "carryDiscrepancy": "The carry-forward amounts from the previous year differ (Finoryt vs. filed return). Check which one you actually filed."
+    "carryDiscrepancy": "The carry-forward amounts from the previous year differ (Finoryt vs. filed return). Check which one you actually filed.",
+    "dataMissing": "Some exchange data is missing, so the amounts may be incomplete. See “Exchange data” below.",
+    "completenessUnknown": "Could not check whether the exchange data is complete."
   },
   "review": {
     "title": "To review",
@@ -124,7 +126,6 @@
     "removeKeys": "Remove keys",
     "confirmRemoveKeys": "Remove the stored keys? Also revoke them on the exchange.",
     "sync": "Sync",
-    "syncSoon": "In-app sync for this exchange comes later.",
     "review": "to review",
     "failed": "Failed",
     "telegramLink": "Link Telegram",
@@ -232,5 +233,43 @@
     "evidence": "Evidence (e.g. PIT-38 filed on …, UPO number)",
     "add": "Add and select",
     "failed": "Failed"
+  },
+  "blockers": {
+    "openReview": "Open the review queue",
+    "officialForm": "Official PIT-38 page (gov.pl)",
+    "openCarryForward": "Go to costs from the previous year",
+    "more": "Show the remaining {count}",
+    "reason": {
+      "NEEDS_REVIEW": "Operations that need your decision: {count}",
+      "MISSING_RATE": "Amounts without an NBP exchange rate: {count}",
+      "INVALID_RATE": "Amounts with an incorrect exchange rate: {count}",
+      "INVALID_AMOUNT": "Amounts that cannot be used: {count}",
+      "DUPLICATE_ENTRY_ID": "Repeated amounts, counted once: {count}",
+      "ENTRY_OUTSIDE_TAX_YEAR": "Amounts dated outside this tax year: {count}",
+      "RULE_SET_PROVISIONAL": "The official form and rules for this year are not confirmed in Finoryt yet. Until then every result stays preliminary.",
+      "UNSUPPORTED_YEAR": "Finoryt has no calculation rules for this year.",
+      "CARRY_FORWARD_NOT_SELECTED": "Choose which amount of costs from the previous year to use.",
+      "CARRY_FORWARD_MULTIPLE_SELECTED": "More than one amount of costs from the previous year is selected. Choose one.",
+      "CARRY_FORWARD_WRONG_YEAR": "The selected costs do not come from the previous year.",
+      "other": "Other reason: {code}"
+    }
+  },
+  "completeness": {
+    "title": "Exchange data",
+    "problems": "to check: {count}",
+    "complete": "complete",
+    "covered": "Synced trades: {ranges}",
+    "sync": "Open exchanges",
+    "addOperation": "Add an operation manually",
+    "unknownAssets": "These assets are not confirmed as virtual currencies, so their operations wait for your decision:",
+    "asset": "{asset} · {count}",
+    "problem": {
+      "NEVER_SYNCED": "This account has never been synced. Its operations are not in the calculation.",
+      "LAST_SYNC_FAILED": "The last sync failed ({code}). Newer operations may be missing.",
+      "LAST_SYNC_INCOMPLETE": "The last sync could not download everything. Sync again.",
+      "SYNC_OUTDATED": "Not synced yet: {range}. Sync again.",
+      "TRADES_NOT_COVERED": "The exchange API no longer returns trades from: {ranges}. If you traded then, add those operations manually.",
+      "RECORDS_NOT_MAPPED": "Exchange records that could not be read: {count}. Check them on the exchange and add the missing operations manually."
+    }
   }
 }

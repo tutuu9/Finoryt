@@ -22,14 +22,15 @@ NestJS 12 (ESM) REST API and background worker (pg-boss) for Finoryt.
 
 For encryption key rotation, stop the API and worker. Add the new highest-version key to `CREDENTIALS_KEYS` alongside all keys still needed to read stored credentials. From the repository root, run `pnpm build` and then `pnpm credentials:rotate` with the usual API environment. The command reports the number of updated credentials. If it fails partway through, keep the same keyring and retry after correcting the error. Rows already using the highest-version key are skipped. Restart the API and worker with the new key configured.
 
-## In-app sync (OKX EU)
+## In-app sync (OKX EU, Bybit EU, MEXC)
 
 - `POST /api/v1/accounts/:id/sync` (202) creates a `SyncRun` and queues job `sync.account` (pg-boss, `singletonKey` = account, 2 retries with backoff). At most one queued/running run per account — enforced by the partial unique index `SyncRun_one_active_per_account` (409 `SYNC_ALREADY_RUNNING`). Runs stuck for over 2 hours are released as `STALE`.
-- The worker re-checks that run, account and user match the job, decrypts the credential, runs the read-only OKX sync into memory, then writes raw records (`createMany … skipDuplicates`), new events with legs and a rule classification per chunk in one transaction. Retrying or re-syncing never duplicates data.
-- Incremental: a new run starts at the end of the last completed run minus 7 days (first run: 2021-02-01).
-- Status `SUCCEEDED`, `PARTIAL` (a dataset failed or rows could not be parsed — listed in `stats.issues`), or `FAILED` with `errorCode` / `errorMessage` (exchange error text, never secrets).
+- The worker re-checks that run, account and user match the job, decrypts the credential, runs the read-only sync of the account's source, then writes raw records (`createMany … skipDuplicates`), new events with legs and a rule classification per chunk in one transaction. Retrying or re-syncing never duplicates data.
+- A raw record that has not produced an operation yet (e.g. a deposit still waiting for confirmations) is updated when the exchange reports a newer state. A record that already backs an operation is never changed.
+- Incremental: a new run starts at the end of the last completed run minus 7 days (first run: OKX EU 2021-02-01, Bybit EU account registration, MEXC 2024-10-01). MEXC always re-reads at least the last 89 days of deposits and withdrawals.
+- Status `SUCCEEDED`, `PARTIAL` (a dataset failed or rows could not be parsed — listed in `stats.issues`; `stats.unmapped` counts the unreadable records of the whole stored history), or `FAILED` with `errorCode` / `errorMessage` (exchange error text, never secrets).
 - `GET /api/v1/accounts/:id/sync-runs`, `GET /api/v1/sync-runs/:id`, `GET /api/v1/accounts/:id/coverage` (covered period and stored record count per dataset, plus source limitations such as "spot fills only for 3 months").
-- Bybit EU and MEXC: 422 `SOURCE_SYNC_NOT_SUPPORTED` until their mappings exist (#26, #27).
+- Other sources: 422 `SOURCE_SYNC_NOT_SUPPORTED`. Limits per exchange: [OKX EU](../../docs/integrations/okx-eu.md), [Bybit EU](../../docs/integrations/bybit-eu.md), [MEXC](../../docs/integrations/mexc.md).
 
 ## PIT-38 calculation and snapshots
 
@@ -37,6 +38,20 @@ For encryption key rotation, stop the API and worker. Add the new highest-versio
 - `GET /api/v1/tax-years/:year/summary` — latest snapshot: fields with Polish labels, field numbers (hidden for provisional years), explanations with entry ids for drill-down, blockers (review items, missing rates, provisional rule set), warnings and `stale` (operations, classifications or carry-forward changed after the snapshot).
 - `GET /api/v1/tax-years/:year/snapshots`, `GET /api/v1/snapshots/:id`, `GET /api/v1/snapshots/:id/verify` (recomputes from the stored input and compares hash and fields).
 - Years without a rule set (e.g. 2027) → 422 `UNSUPPORTED_YEAR`. Carry-forward rows (`CarryForward`, from the previous year) are passed to the engine; their API comes with #34.
+
+## Completeness
+
+- `GET /api/v1/tax-years/:year/completeness` — for each exchange account: days of the year covered by completed syncs, and `problems`. Also the number of operations to review and the assets that are not qualified as virtual currencies. It is computed on request and never changes a calculation or its status.
+- Coverage is conservative: Europe/Warsaw calendar days, only completed syncs, without partly covered days, and never further back than the exchange API returns trades (OKX EU 89 days, MEXC 30 days, Bybit EU whole history).
+
+| Problem | Meaning | What helps |
+|---|---|---|
+| `NEVER_SYNCED`, `LAST_SYNC_FAILED`, `LAST_SYNC_INCOMPLETE` | no complete download | sync again |
+| `SYNC_OUTDATED` | days after the last completed sync that the API still returns (current year: only when longer than 14 days) | sync again |
+| `TRADES_NOT_COVERED` | days the API no longer returns trades for | add the operations manually |
+| `RECORDS_NOT_MAPPED` | stored records that cannot be read as operations | add the operations manually |
+
+`TRADES_NOT_COVERED` stays visible after a manual entry: Finoryt cannot tell whether every trade of that period was added.
 
 ## Operations and review
 

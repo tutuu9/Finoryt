@@ -9,6 +9,7 @@ import { CurrentUser } from '../auth/session.guard.js';
 import type { SessionUser } from '../auth/auth.service.js';
 import { CarryForwardService } from './carry-forward.js';
 import { CalculationError, CalculationService, type SnapshotView } from './calculation.service.js';
+import { CompletenessService, type CompletenessView } from './completeness.js';
 
 /** Injectable for tests (fake NBP); defaults to the global fetch against api.nbp.pl. */
 export const NBP_FETCH = Symbol('NBP_FETCH');
@@ -23,6 +24,7 @@ function year(value: number): number {
 export class TaxService {
   private readonly calc: CalculationService;
   readonly carry: CarryForwardService;
+  private readonly completenessService: CompletenessService;
   constructor(
     @Inject(PRISMA) readonly prisma: PrismaClient,
     @Inject(NBP_FETCH) nbpFetch: FetchLike | null,
@@ -30,6 +32,7 @@ export class TaxService {
   ) {
     this.calc = new CalculationService(prisma, nbpFetch ?? undefined, today ?? undefined);
     this.carry = new CarryForwardService(prisma);
+    this.completenessService = new CompletenessService(prisma, today ?? undefined);
   }
 
   async calculate(userId: string, taxYear: number): Promise<SnapshotView> {
@@ -45,6 +48,10 @@ export class TaxService {
     const s = await this.calc.latest(userId, year(taxYear));
     if (!s) throw new NotFoundException({ code: 'NO_SNAPSHOT', detail: 'Run a calculation first.' });
     return s;
+  }
+
+  completeness(userId: string, taxYear: number): Promise<CompletenessView> {
+    return this.completenessService.get(userId, year(taxYear));
   }
 
   list(userId: string, taxYear: number) {
@@ -83,6 +90,12 @@ export class TaxController {
   @ApiOperation({ summary: 'Latest snapshot: PIT-38 fields, explanations, blockers, stale flag' })
   summary(@CurrentUser() user: SessionUser, @Param('year', ParseIntPipe) taxYear: number): Promise<SnapshotView> {
     return this.tax.latest(user.id, taxYear);
+  }
+
+  @Get('tax-years/:year/completeness')
+  @ApiOperation({ summary: 'Days of the year covered by completed syncs per account, source problems and assets without a qualification' })
+  completeness(@CurrentUser() user: SessionUser, @Param('year', ParseIntPipe) taxYear: number): Promise<CompletenessView> {
+    return this.tax.completeness(user.id, taxYear);
   }
 
   @Get('tax-years/:year/carry-forward')

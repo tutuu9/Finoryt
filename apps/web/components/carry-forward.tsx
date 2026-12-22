@@ -30,7 +30,7 @@ export function CarryForward({ year, onChange }: { year: number; onChange(): voi
   if (!view) return null;
   const hasSnapshotCandidate = view.candidates.some((c) => c.origin === 'FINORYT_SNAPSHOT' && c.amount === view.snapshotSuggestion?.amount);
   return (
-    <details className="space-y-2 rounded-xl bg-[var(--card)] p-3 text-sm" open={view.discrepancy || undefined}>
+    <details id="carry-forward" className="scroll-m-4 space-y-2 rounded-xl bg-[var(--card)] p-3 text-sm" open={view.discrepancy || undefined}>
       <summary>{t('title', { year: view.fromYear })}</summary>
       <p className="mt-2 text-xs text-[var(--muted)]">{t('hint')}</p>
       {view.discrepancy && <p className="text-amber-600">{t('discrepancy')}</p>}

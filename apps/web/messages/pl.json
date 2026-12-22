@@ -79,7 +79,9 @@
     "export": "Eksport CSV",
     "exportSummary": "podsumowanie",
     "exportDetail": "szczegóły",
-    "carryDiscrepancy": "Kwoty kosztów z lat ubiegłych się różnią (Finoryt vs. złożone zeznanie). Sprawdź, którą faktycznie wykazano."
+    "carryDiscrepancy": "Kwoty kosztów z lat ubiegłych się różnią (Finoryt vs. złożone zeznanie). Sprawdź, którą faktycznie wykazano.",
+    "dataMissing": "Brakuje części danych z giełd, więc kwoty mogą być niepełne. Zobacz „Dane z giełd” poniżej.",
+    "completenessUnknown": "Nie udało się sprawdzić, czy dane z giełd są kompletne."
   },
   "review": {
     "title": "Do sprawdzenia",
@@ -124,7 +126,6 @@
     "removeKeys": "Usuń klucze",
     "confirmRemoveKeys": "Usunąć zapisane klucze? Odwołaj je też na giełdzie.",
     "sync": "Synchronizuj",
-    "syncSoon": "Synchronizacja w aplikacji dla tej giełdy będzie dostępna później.",
     "review": "do sprawdzenia",
     "failed": "Nie udało się",
     "telegramLink": "Połącz z Telegramem",
@@ -232,5 +233,43 @@
     "evidence": "Dowód (np. PIT-38 złożony …, numer UPO)",
     "add": "Dodaj i wybierz",
     "failed": "Błąd"
+  },
+  "blockers": {
+    "openReview": "Otwórz kolejkę do sprawdzenia",
+    "officialForm": "Oficjalna strona PIT-38 (gov.pl)",
+    "openCarryForward": "Przejdź do kosztów z poprzedniego roku",
+    "more": "Pokaż pozostałe: {count}",
+    "reason": {
+      "NEEDS_REVIEW": "Operacje wymagające Twojej decyzji: {count}",
+      "MISSING_RATE": "Kwoty bez kursu NBP: {count}",
+      "INVALID_RATE": "Kwoty z nieprawidłowym kursem: {count}",
+      "INVALID_AMOUNT": "Kwoty, których nie można użyć: {count}",
+      "DUPLICATE_ENTRY_ID": "Powtórzone kwoty, policzone raz: {count}",
+      "ENTRY_OUTSIDE_TAX_YEAR": "Kwoty z datą spoza tego roku podatkowego: {count}",
+      "RULE_SET_PROVISIONAL": "Oficjalny formularz i zasady dla tego roku nie są jeszcze potwierdzone w Finoryt. Do tego czasu każdy wynik pozostaje wstępny.",
+      "UNSUPPORTED_YEAR": "Finoryt nie ma reguł obliczeń dla tego roku.",
+      "CARRY_FORWARD_NOT_SELECTED": "Wybierz, którą kwotę kosztów z poprzedniego roku uwzględnić.",
+      "CARRY_FORWARD_MULTIPLE_SELECTED": "Wybrano więcej niż jedną kwotę kosztów z poprzedniego roku. Zostaw jedną.",
+      "CARRY_FORWARD_WRONG_YEAR": "Wybrane koszty nie pochodzą z poprzedniego roku.",
+      "other": "Inny powód: {code}"
+    }
+  },
+  "completeness": {
+    "title": "Dane z giełd",
+    "problems": "do sprawdzenia: {count}",
+    "complete": "kompletne",
+    "covered": "Zsynchronizowane transakcje: {ranges}",
+    "sync": "Otwórz giełdy",
+    "addOperation": "Dodaj operację ręcznie",
+    "unknownAssets": "Te aktywa nie są potwierdzone jako waluty wirtualne, dlatego ich operacje czekają na Twoją decyzję:",
+    "asset": "{asset} · {count}",
+    "problem": {
+      "NEVER_SYNCED": "To konto nie było jeszcze synchronizowane. Jego operacji nie ma w wyliczeniu.",
+      "LAST_SYNC_FAILED": "Ostatnia synchronizacja nie powiodła się ({code}). Może brakować nowszych operacji.",
+      "LAST_SYNC_INCOMPLETE": "Ostatnia synchronizacja nie pobrała wszystkich danych. Zsynchronizuj ponownie.",
+      "SYNC_OUTDATED": "Jeszcze niezsynchronizowane: {range}. Zsynchronizuj ponownie.",
+      "TRADES_NOT_COVERED": "API giełdy nie zwraca już transakcji z okresu: {ranges}. Jeśli wtedy handlowano, dodaj te operacje ręcznie.",
+      "RECORDS_NOT_MAPPED": "Wpisy z giełdy, których nie udało się odczytać: {count}. Sprawdź je na giełdzie i dodaj brakujące operacje ręcznie."
+    }
   }
 }
