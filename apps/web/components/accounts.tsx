@@ -24,7 +24,6 @@ interface Run {
 }
 
 const SOURCES = ['OKX_EU', 'BYBIT_EU', 'MEXC'] as const;
-const SYNC_SOURCES = new Set<string>(['OKX_EU', 'BYBIT_EU']);
 const input = 'w-full rounded-md bg-transparent p-2 ring-1 ring-[var(--muted)]/30';
 const button = 'rounded-md bg-[var(--accent)] px-3 py-1.5 text-[var(--accent-fg)] disabled:opacity-50';
 
@@ -142,7 +141,7 @@ function AccountCard({ account, onChange }: { account: Account; onChange(): void
           <span>
             {t('key')}: <code>{account.credential.maskedKey}</code> · {account.credential.verification === 'read_only' ? t('readOnlyVerified') : t('unverifiable')}
           </span>
-          <button className={button} onClick={sync} disabled={!SYNC_SOURCES.has(account.source)}>{t('sync')}</button>
+          <button className={button} onClick={sync}>{t('sync')}</button>
           <button className="text-[var(--accent)]" onClick={() => setEditing(true)}>{t('replaceKeys')}</button>
           <button className="text-red-500" onClick={removeKeys}>{t('removeKeys')}</button>
         </div>
@@ -157,10 +156,7 @@ function AccountCard({ account, onChange }: { account: Account; onChange(): void
           <button className={button}>{t('saveKeys')}</button>
         </form>
       )}
-      {!SYNC_SOURCES.has(account.source) && <p className="text-xs text-[var(--muted)]">{t('syncSoon')}</p>}
-      {SYNC_SOURCES.has(account.source) && (
-        <AccountCoverage id={account.id} lastRun={runs.find((r) => r.status === 'PARTIAL' || r.status === 'SUCCEEDED')?.id} />
-      )}
+      <AccountCoverage id={account.id} lastRun={runs.find((r) => r.status === 'PARTIAL' || r.status === 'SUCCEEDED')?.id} />
       {msg && <p className="text-sm text-[var(--muted)]">{msg}</p>}
       {runs.length > 0 && (
         <ul className="text-xs text-[var(--muted)]">

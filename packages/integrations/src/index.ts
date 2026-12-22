@@ -12,3 +12,5 @@ export * from './nbp/rates.js';
 export * from './okx-eu/map.js';
 export * from './okx-eu/preview.js';
 export * from './bybit-eu/map.js';
+export * from './mexc/map.js';
+export * from './trade-history.js';

@@ -4,9 +4,9 @@ One document per source. Each must state: how to obtain the export (menu path), 
 
 | Source | Doc | Adapter version |
 |---|---|---|
-| Bybit EU | [bybit-eu.md](bybit-eu.md) | — (not implemented) |
-| OKX EU | [okx-eu.md](okx-eu.md) | — |
-| MEXC | [mexc.md](mexc.md) | — |
+| Bybit EU | [bybit-eu.md](bybit-eu.md) | sync 0.1.0, mapper 0.2.0 |
+| OKX EU | [okx-eu.md](okx-eu.md) | sync 0.1.0, mapper 0.3.0 |
+| MEXC | [mexc.md](mexc.md) | sync 0.2.0, mapper 0.1.0 (docs only) |
 | Revolut Personal | [revolut.md](revolut.md) | — |
 | ZEN.COM Personal | [zen.md](zen.md) | — |
 | NBP | [nbp.md](nbp.md) | — |
@@ -20,3 +20,4 @@ One document per source. Each must state: how to obtain the export (menu path), 
 5. Mapping table: raw row type → normalized event type → default classification → review rule.
 6. Known gaps listed and surfaced in the UI as source limitations.
 7. For APIs: pagination, rate limits, backoff, history window, base-URL allowlist entry, minimal (read) permission.
+8. For APIs: an entry in `packages/integrations/src/trade-history.ts` (how far back trades can be requested), so the completeness panel can show uncovered days.

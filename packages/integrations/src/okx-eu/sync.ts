@@ -8,6 +8,8 @@ import type { SyncSink } from '../core/output.js';
 import { OkxEuClient } from './client.js';
 
 export const OKX_ADAPTER_VERSION = '0.1.0';
+/** Spot fills go back 3 months; the shortest three-month span, so coverage is never overstated. */
+export const OKX_TRADE_HISTORY_DAYS = 89;
 const PAGE = 100;
 
 type Row = Record<string, unknown>;

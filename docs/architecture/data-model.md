@@ -80,7 +80,7 @@ model AuditLog        { id String @id; userId String; actor String; action Strin
 
 ## Corrections and audit
 
-Raw records are never modified. Manual edits create a new `Classification` (superseding the previous) or an `ADJUSTMENT` event with reason. Every change writes `AuditLog`. Deleting a document referenced by a snapshot marks the snapshot as "evidence removed" — its numbers stay reproducible because the snapshot stores the inputs it used.
+A raw record that backs an operation is never modified. A record stored before it was final (e.g. a pending deposit) has no operation yet; its payload is replaced when the exchange reports a newer state. Manual edits create a new `Classification` (superseding the previous) or an `ADJUSTMENT` event with reason. Every change writes `AuditLog`. Deleting a document referenced by a snapshot marks the snapshot as "evidence removed" — its numbers stay reproducible because the snapshot stores the inputs it used.
 
 ## Event types (implemented in `packages/ledger/src/types.ts`)
 

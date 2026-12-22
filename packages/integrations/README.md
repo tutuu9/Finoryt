@@ -1,12 +1,12 @@
 # @finoryt/integrations
 
-Read-only API clients and a CLI (`finoryt-sync`) that download raw exchange history into a **private folder outside the repository**. Mapping raw records to ledger events is the next step.
+Read-only API clients and a CLI (`finoryt-sync`) that download raw exchange history into a **private folder outside the repository**. The same clients and the mappers (`mapOkxEu`, `mapBybitEu`, `mapMexc`: raw records → ledger events) are used by the in-app sync.
 
 | Source | What the API gives (checked 2026-11-29) | What it does not give |
 |---|---|---|
 | OKX EU (`eea.okx.com`) | Funding bills **since 2021-02-01** (deposits, withdrawals, convert, P2P/fiat orders, earn, airdrops); deposits; withdrawals; convert history; spot fills and trading bills for 3 months; quarterly trading-bill archives since 2021 (`okx-archive`) | — |
 | Bybit EU (`api.bybit.eu`) | Tax API reports in 60-day windows: spot trades, crypto/fiat/P2P/card/third-party deposits, withdrawals; optionally earn, bonus, airdrop. Files are ORC | Convert/swap, card spending |
-| MEXC (`api.mexc.com`) | Balances, deposits/withdrawals (90-day windows), dust conversion, spot trades **last month only** | Older trades (use web Account Data Export, from 2024-10-01), P2P |
+| MEXC (`api.mexc.com`, re-checked 2026-12-22) | Balances, deposits/withdrawals (89-day windows; older ones may be refused), dust conversion, spot trades **last month only** | Older trades (use web Account Data Export, from 2024-10-01), P2P, card/fiat purchases, Convert, Earn, Futures |
 
 ## Safety
 
@@ -28,6 +28,8 @@ node packages/integrations/dist/cli/main.js mexc     --env D:\Finoryt-private\.e
 ```
 
 Each run writes `<out>/<source>/*.jsonl`, `manifest.json` (counts, windows, warnings) and `structure.json` — field names and value shapes only (no amounts, ids, addresses or timestamps), safe to share for building synthetic fixtures.
+
+`TRADE_HISTORY` (`src/trade-history.ts`) states how far back each API returns trades; the API uses it for the completeness check.
 
 OKX mapping check: `node packages/integrations/dist/cli/main.js okx-preview --dir D:\Finoryt-private\sync\okx-eu` maps and classifies the downloaded data and writes `preview-summary.json` (counts only, safe to share).
 

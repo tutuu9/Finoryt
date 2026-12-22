@@ -1,6 +1,7 @@
 // Finoryt database schema (docs/architecture/data-model.md).
 // Money and quantities: numeric (never float). Every user-owned row carries userId.
-// Raw records are immutable; corrections create new classifications or adjustment events.
+// Raw records that back an event are immutable; corrections create new classifications or adjustment events.
+// Only a record without an event (e.g. a pending deposit) may be replaced by its newer state.
 
 generator client {
   provider     = "prisma-client"
@@ -236,7 +237,7 @@ enum RawOrigin {
   MANUAL
 }
 
-/// Immutable source record. Unique per account by idempotency key (re-sync never duplicates).
+/// Source record, immutable once an event uses it. Unique per account by idempotency key (re-sync never duplicates).
 model RawRecord {
   id             String    @id @default(uuid()) @db.Uuid
   userId         String    @db.Uuid
