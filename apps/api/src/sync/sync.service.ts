@@ -21,28 +21,36 @@ import {
   BYBIT_ADAPTER_VERSION,
   BybitEuClient,
   mapBybitEu,
-  MemorySink,
+  mapMexc,
   mapOkxEu,
+  MemorySink,
+  MEXC_ADAPTER_VERSION,
+  MEXC_HISTORY_START,
+  MEXC_TRANSFER_WINDOW_DAYS,
+  MexcClient,
   NotReadOnlyKeyError,
   OKX_ADAPTER_VERSION,
   OkxEuClient,
   syncBybitEu,
+  syncMexc,
   syncOkxEu,
   type FetchLike,
   type Logger,
   type OkxDatasets,
   type BybitDatasets,
+  type MexcDatasets,
   type Sleep,
   type SyncSink,
 } from '@finoryt/integrations';
-import { AssetQualifier, classifyEvent, type LedgerEvent } from '@finoryt/ledger';
-import { warsawLocalDate } from '@finoryt/shared';
+import { AssetQualifier, classifyEvent, type LedgerEvent, type RawRecord } from '@finoryt/ledger';
+import { canonicalJson, warsawLocalDate } from '@finoryt/shared';
 import type { ApiCredentials, CredentialCipher } from '../accounts/credential-cipher.js';
 import { openStoredCredential } from '../accounts/credential-store.js';
 
 export const SYNC_JOB = 'sync.account';
 export const OKX_HISTORY_START = Date.parse('2021-02-01T00:00:00Z');
-const OVERLAP_MS = 7 * 86_400_000;
+const DAY_MS = 86_400_000;
+const OVERLAP_MS = 7 * DAY_MS;
 const CHUNK = 500;
 
 export interface SyncJobData {
@@ -63,6 +71,7 @@ export interface SyncDeps {
   cipher: CredentialCipher;
   okxClient?: (credentials: ApiCredentials) => OkxEuClient;
   bybitClient?: (credentials: ApiCredentials) => BybitEuClient;
+  mexcClient?: (credentials: ApiCredentials) => MexcClient;
   /** Download fetch for Bybit report files (tests inject a fake). */
   bybitFetch?: FetchLike;
   bybitSleep?: Sleep;
@@ -72,9 +81,21 @@ export interface SyncDeps {
   logger?: Logger;
 }
 
-export const SYNC_SOURCES = new Set(['OKX_EU', 'BYBIT_EU']);
+export const SYNC_SOURCES = new Set(['OKX_EU', 'BYBIT_EU', 'MEXC']);
 
 type Mapper = (accountId: string, datasets: Record<string, readonly unknown[]>) => ReturnType<typeof mapOkxEu>;
+
+/** What one source returned, before anything is written to the database. */
+interface Fetched {
+  datasets: Record<string, unknown[]>;
+  coverage: Record<string, DatasetCoverage>;
+  warnings: string[];
+  /** A dataset could not be downloaded completely. */
+  failed: boolean;
+  fromMs: number;
+  adapterVersion: string;
+  mapper: Mapper;
+}
 
 /** Collects JSON datasets in memory and writes binary report files to a private temporary folder. */
 class FileCollectingSink implements SyncSink {
@@ -152,6 +173,8 @@ export interface SyncStats {
   needsReview: number;
   skipped: Record<string, number>;
   issues: Record<string, number>;
+  /** Records of the whole stored history that still cannot be mapped (`issues` covers this run only). */
+  unmapped: number;
   warnings: string[];
 }
 
@@ -163,11 +186,15 @@ function chunks<T>(items: readonly T[], size = CHUNK): T[][] {
   return out;
 }
 
+/** Time of a record: `ts` on OKX, one field per dataset on MEXC. */
+const TIME_FIELDS = ['ts', 'time', 'insertTime', 'applyTime', 'convertTime'] as const;
+
 function coverage(records: readonly unknown[], historyLimit: string): DatasetCoverage {
   let min = Infinity;
   let max = -Infinity;
   for (const r of records) {
-    const ts = Number((r as Record<string, unknown>).ts);
+    const row = r as Record<string, unknown>;
+    const ts = Number(TIME_FIELDS.map((field) => row[field]).find((value) => value !== undefined));
     if (Number.isFinite(ts)) {
       min = Math.min(min, ts);
       max = Math.max(max, ts);
@@ -178,6 +205,17 @@ function coverage(records: readonly unknown[], historyLimit: string): DatasetCov
     from: Number.isFinite(min) ? new Date(min).toISOString() : null,
     to: Number.isFinite(max) ? new Date(max).toISOString() : null,
     historyLimit,
+  };
+}
+
+/** Datasets of an in-memory sync. A warning that starts with "<dataset>:" means that dataset is incomplete. */
+function collected(sink: MemorySink): Pick<Fetched, 'datasets' | 'coverage' | 'warnings' | 'failed'> {
+  const names = [...sink.datasets.keys()];
+  return {
+    datasets: Object.fromEntries([...sink.datasets].map(([name, d]) => [name, d.records])),
+    coverage: Object.fromEntries([...sink.datasets].map(([name, d]) => [name, coverage(d.records, d.historyLimit)])),
+    warnings: sink.warnings,
+    failed: sink.warnings.some((w) => names.some((name) => w.startsWith(`${name}:`))),
   };
 }
 
@@ -195,14 +233,18 @@ export class SyncService {
   private readonly now: () => Date;
   private readonly okxClient: (credentials: ApiCredentials) => OkxEuClient;
   private readonly bybitClient: (credentials: ApiCredentials) => BybitEuClient;
+  private readonly mexcClient: (credentials: ApiCredentials) => MexcClient;
   private readonly orcConverter: (dir: string) => Promise<void>;
+  private readonly logger: Logger;
 
   constructor(private readonly deps: SyncDeps) {
     this.now = deps.now ?? (() => new Date());
     this.okxClient = deps.okxClient ?? ((credentials) => new OkxEuClient({ credentials: { apiKey: credentials.apiKey, apiSecret: credentials.apiSecret, passphrase: credentials.passphrase ?? '' }, ...(deps.logger && { logger: deps.logger }) }));
     this.bybitClient =
       deps.bybitClient ?? ((credentials) => new BybitEuClient({ credentials: { apiKey: credentials.apiKey, apiSecret: credentials.apiSecret }, ...(deps.logger && { logger: deps.logger }) }));
+    this.mexcClient = deps.mexcClient ?? ((credentials) => new MexcClient({ credentials: { apiKey: credentials.apiKey, apiSecret: credentials.apiSecret }, ...(deps.logger && { logger: deps.logger }) }));
     this.orcConverter = deps.orcConverter ?? pythonOrcConverter();
+    this.logger = deps.logger ?? { info: () => undefined, warn: () => undefined };
   }
 
   async run(job: SyncJobData): Promise<SyncOutcome> {
@@ -224,70 +266,78 @@ export class SyncService {
       const credentials = openStoredCredential(this.deps.cipher, credential);
       await prisma.credential.update({ where: { accountId: run.accountId }, data: { lastUsedAt: this.now() } });
 
-      const silent: Logger = { info: () => undefined, warn: () => undefined };
-      const logger = this.deps.logger ?? silent;
       const last = await this.lastPeriodEnd(run.accountId, run.id);
-      let fromMs: number;
-      let fetched: { datasets: Record<string, unknown[]>; coverage: Record<string, DatasetCoverage>; warnings: string[]; failed: boolean };
-      let adapterVersion: string;
-      let mapper: Mapper;
+      const fetched = await this.fetchSource(source, run.accountId, credentials, last);
 
-      if (source === 'OKX_EU') {
-        fromMs = last ? Math.max(OKX_HISTORY_START, last - OVERLAP_MS) : OKX_HISTORY_START;
-        const sink = new MemorySink();
-        await syncOkxEu({ client: this.okxClient(credentials), output: sink, fromMs, logger });
-        const datasets: Record<string, unknown[]> = {};
-        const cov: Record<string, DatasetCoverage> = {};
-        for (const [name, d] of sink.datasets) {
-          datasets[name] = d.records;
-          cov[name] = coverage(d.records, d.historyLimit);
-        }
-        const failed = sink.warnings.some((w) => [...sink.datasets.keys()].some((name) => w.startsWith(`${name}:`)));
-        fetched = { datasets, coverage: cov, warnings: sink.warnings, failed };
-        adapterVersion = OKX_ADAPTER_VERSION;
-        mapper = (id, ds) => mapOkxEu(id, ds as OkxDatasets);
-      } else {
-        // Bybit EU: asynchronous Tax API reports (ORC files) → pyarrow → JSONL rows.
-        const dir = mkdtempSync(join(tmpdir(), 'finoryt-bybit-'));
-        try {
-          const sink = new FileCollectingSink(dir);
-          const client = this.bybitClient(credentials);
-          const startedAt = this.now().getTime();
-          await syncBybitEu({
-            client,
-            output: sink,
-            ...(last !== undefined && { fromMs: last - OVERLAP_MS }),
-            logger,
-            ...(this.deps.bybitFetch && { fetch: this.deps.bybitFetch }),
-            ...(this.deps.bybitSleep && { sleep: this.deps.bybitSleep }),
-          });
-          await this.orcConverter(dir);
-          const datasets = readConverted(dir);
-          const cov: Record<string, DatasetCoverage> = {};
-          for (const [name, d] of sink.datasets) cov[name] = { fetched: datasets[name]?.length ?? 0, from: null, to: null, historyLimit: d.historyLimit };
-          const warnings = sink.warnings.filter((w) => !w.startsWith('Downloaded files are ORC'));
-          fromMs = last !== undefined ? last - OVERLAP_MS : startedAt;
-          // Failure messages are "<REPORT/N> <window>: …"; general notes start with "Bybit EU".
-          fetched = { datasets, coverage: cov, warnings, failed: warnings.some((w) => /^[A-Z&]+\/\d+ /.test(w)) };
-        } finally {
-          rmSync(dir, { recursive: true, force: true });
-        }
-        adapterVersion = BYBIT_ADAPTER_VERSION;
-        mapper = (id, ds) => mapBybitEu(id, ds as BybitDatasets) as ReturnType<typeof mapOkxEu>;
-      }
-
-      const stats = await this.persist(job, run.id, fetched.datasets, fetched.coverage, fetched.warnings, mapper);
+      const stats = await this.persist(job, run.id, fetched);
       const status = fetched.failed || Object.keys(stats.issues).length > 0 ? 'PARTIAL' : 'SUCCEEDED';
       await prisma.syncRun.update({
         where: { id: run.id },
         // A dataset that failed to download must be fetched again: a run without periodTo does not move the incremental start.
-        data: { status, adapterVersion, periodFrom: new Date(fromMs), periodTo: fetched.failed ? null : this.now(), finishedAt: this.now(), stats: stats as never },
+        data: { status, adapterVersion: fetched.adapterVersion, periodFrom: new Date(fetched.fromMs), periodTo: fetched.failed ? null : this.now(), finishedAt: this.now(), stats: stats as never },
       });
       return { status, stats };
     } catch (error) {
       const { code, message } = describe(error);
       await prisma.syncRun.update({ where: { id: run.id }, data: { status: 'FAILED', errorCode: code, errorMessage: message, finishedAt: this.now() } });
       return { status: 'FAILED', errorCode: code };
+    }
+  }
+
+  private fetchSource(source: string, accountId: string, credentials: ApiCredentials, last: number | undefined): Promise<Fetched> {
+    if (source === 'OKX_EU') return this.fetchOkx(credentials, last);
+    if (source === 'MEXC') return this.fetchMexc(accountId, credentials, last);
+    return this.fetchBybit(credentials, last);
+  }
+
+  private async fetchOkx(credentials: ApiCredentials, last: number | undefined): Promise<Fetched> {
+    const fromMs = last ? Math.max(OKX_HISTORY_START, last - OVERLAP_MS) : OKX_HISTORY_START;
+    const sink = new MemorySink();
+    await syncOkxEu({ client: this.okxClient(credentials), output: sink, fromMs, logger: this.logger });
+    return { ...collected(sink), fromMs, adapterVersion: OKX_ADAPTER_VERSION, mapper: (id, ds) => mapOkxEu(id, ds as OkxDatasets) };
+  }
+
+  private async fetchMexc(accountId: string, credentials: ApiCredentials, last: number | undefined): Promise<Fetched> {
+    // Deposits and withdrawals change status long after they were created, so the whole API window is read again.
+    const fromMs = last ? Math.min(last - OVERLAP_MS, this.now().getTime() - MEXC_TRANSFER_WINDOW_DAYS * DAY_MS) : MEXC_HISTORY_START;
+    const seen = await this.deps.prisma.eventLeg.findMany({ where: { event: { accountId } }, distinct: ['asset'], select: { asset: true } });
+    const sink = new MemorySink();
+    await syncMexc({ client: this.mexcClient(credentials), output: sink, fromMs, knownAssets: seen.map((l) => l.asset), now: () => this.now().getTime(), logger: this.logger });
+    sink.datasets.delete('balances'); // only needed to find the traded symbols; Finoryt does not keep balances
+    return { ...collected(sink), fromMs, adapterVersion: MEXC_ADAPTER_VERSION, mapper: (id, ds) => mapMexc(id, ds as MexcDatasets) };
+  }
+
+  /** Bybit EU: asynchronous Tax API reports (ORC files) → pyarrow → JSONL rows. */
+  private async fetchBybit(credentials: ApiCredentials, last: number | undefined): Promise<Fetched> {
+    const dir = mkdtempSync(join(tmpdir(), 'finoryt-bybit-'));
+    try {
+      const sink = new FileCollectingSink(dir);
+      const startedAt = this.now().getTime();
+      await syncBybitEu({
+        client: this.bybitClient(credentials),
+        output: sink,
+        ...(last !== undefined && { fromMs: last - OVERLAP_MS }),
+        logger: this.logger,
+        ...(this.deps.bybitFetch && { fetch: this.deps.bybitFetch }),
+        ...(this.deps.bybitSleep && { sleep: this.deps.bybitSleep }),
+      });
+      await this.orcConverter(dir);
+      const datasets = readConverted(dir);
+      const cov: Record<string, DatasetCoverage> = {};
+      for (const [name, d] of sink.datasets) cov[name] = { fetched: datasets[name]?.length ?? 0, from: null, to: null, historyLimit: d.historyLimit };
+      const warnings = sink.warnings.filter((w) => !w.startsWith('Downloaded files are ORC'));
+      return {
+        datasets,
+        coverage: cov,
+        warnings,
+        // Failure messages are "<REPORT/N> <window>: …"; general notes start with "Bybit EU".
+        failed: warnings.some((w) => /^[A-Z&]+\/\d+ /.test(w)),
+        fromMs: last !== undefined ? last - OVERLAP_MS : startedAt,
+        adapterVersion: BYBIT_ADAPTER_VERSION,
+        mapper: (id, ds) => mapBybitEu(id, ds as BybitDatasets) as ReturnType<typeof mapOkxEu>,
+      };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   }
 
@@ -300,16 +350,9 @@ export class SyncService {
     return last?.periodTo?.getTime();
   }
 
-  private async persist(
-    job: SyncJobData,
-    syncRunId: string,
-    datasets: Record<string, unknown[]>,
-    cov: Record<string, DatasetCoverage>,
-    warnings: string[],
-    map: Mapper,
-  ): Promise<SyncStats> {
+  private async persist(job: SyncJobData, syncRunId: string, { datasets, coverage: cov, warnings, mapper }: Fetched): Promise<SyncStats> {
     const { prisma } = this.deps;
-    const fetched = map(job.accountId, datasets);
+    const fetched = mapper(job.accountId, datasets);
 
     let rawInserted = 0;
     for (const part of chunks(fetched.rawRecords)) {
@@ -329,11 +372,11 @@ export class SyncService {
     }
 
     // Re-map the whole stored history (new + earlier runs) with the current mapper.
+    const history = await prisma.rawRecord.findMany({ where: { accountId: job.accountId }, select: { id: true, dataset: true, idempotencyKey: true, payload: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+    await this.refreshPending(job.accountId, history, fetched.rawRecords);
     const stored: Record<string, unknown[]> = {};
-    for (const r of await prisma.rawRecord.findMany({ where: { accountId: job.accountId }, select: { dataset: true, payload: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })) {
-      (stored[r.dataset] ??= []).push(r.payload);
-    }
-    const mapped = map(job.accountId, stored);
+    for (const r of history) (stored[r.dataset] ??= []).push(r.payload);
+    const mapped = mapper(job.accountId, stored);
 
     // Run status and counters describe what THIS run fetched; history re-mapping only adds events/reclassifications.
     const fetchedIds = new Set(fetched.events.map((e) => e.id));
@@ -399,8 +442,33 @@ export class SyncService {
       needsReview,
       skipped: fetched.skipped,
       issues,
+      unmapped: mapped.issues.length,
       warnings,
     };
+  }
+
+  /**
+   * A record stored before it was final (e.g. a deposit waiting for confirmations) has produced no operation yet.
+   * When the exchange now reports a different state, the newer payload replaces it. Records that already back an
+   * operation are never changed.
+   */
+  private async refreshPending(accountId: string, history: { id: string; idempotencyKey: string; payload: unknown }[], fetched: readonly RawRecord[]): Promise<void> {
+    const { prisma } = this.deps;
+    const latest = new Map(fetched.map((r) => [r.idempotencyKey, r.payload]));
+    const changed = history.filter((r) => {
+      const payload = latest.get(r.idempotencyKey);
+      return payload !== undefined && canonicalJson(payload) !== canonicalJson(r.payload);
+    });
+    for (const part of chunks(changed)) {
+      const events = await prisma.ledgerEvent.findMany({ where: { accountId, rawKeys: { hasSome: part.map((r) => r.idempotencyKey) } }, select: { rawKeys: true } });
+      const used = new Set(events.flatMap((e) => e.rawKeys));
+      for (const r of part) {
+        if (used.has(r.idempotencyKey)) continue;
+        const payload = latest.get(r.idempotencyKey);
+        await prisma.rawRecord.update({ where: { id: r.id }, data: { payload: payload as never } });
+        r.payload = payload;
+      }
+    }
   }
 
   private eventRow(userId: string, e: LedgerEvent) {

@@ -234,7 +234,8 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     expect(preliminary.result.blockers.map((blocker) => blocker.code)).toEqual(['NEEDS_REVIEW']);
     await expect(page.getByText(messages.summary.preliminary, { exact: true })).toBeVisible();
     await page.getByText(messages.summary.blockers + ' (1)', { exact: true }).click();
-    await expect(page.getByText('is not classified yet.', { exact: false })).toBeVisible();
+    await expect(page.getByText(messages.blockers.reason.NEEDS_REVIEW.replace('{count}', '1'), { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: messages.blockers.openReview, exact: true })).toHaveAttribute('href', '/review?year=' + year);
     await page.getByRole('link', { name: messages.summary.openOperation, exact: true }).click();
     await expect(page.getByRole('heading', { name: /UNKNOWN · P2P/ })).toBeVisible();
     await page.goto(home);

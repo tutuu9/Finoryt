@@ -59,6 +59,7 @@ test('navigates a long review queue in a narrow Telegram viewport', async ({ pag
     }
     if (pathname.endsWith('/summary')) return route.fulfill({ status: 404, json: {} });
     if (pathname.endsWith('/calendar')) return route.fulfill({ json: [] });
+    if (pathname.endsWith('/completeness')) return route.fulfill({ json: { sourcesComplete: true, sources: [], operationsToReview: total, unknownAssets: [] } });
     return route.fulfill({ json: { candidates: [], fromYear: 2024 } });
   });
   await page.goto('/review?year=2025');

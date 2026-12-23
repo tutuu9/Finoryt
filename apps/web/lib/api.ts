@@ -34,6 +34,12 @@ export interface SnapshotEntry {
   conversion: { amount: string; currency: string; mid: string; table: string; effectiveDate: string } | null;
 }
 
+export interface Blocker {
+  code: string;
+  message: string;
+  entryIds?: string[];
+}
+
 type CarryForwardOrigin = 'FINORYT_SNAPSHOT' | 'MANUAL_FILED_RETURN';
 
 export interface Snapshot {
@@ -47,9 +53,29 @@ export interface Snapshot {
     labelsPl: Record<Field, string>;
     entries?: SnapshotEntry[];
     carryForwardUsed?: { origin: CarryForwardOrigin; amount: string } | null;
-    blockers: { code: string; message: string; entryIds?: string[] }[];
+    blockers: Blocker[];
     warnings?: { code: string; message: string }[];
   };
+}
+
+/** Inclusive range of calendar days (YYYY-MM-DD). */
+export interface DayRange {
+  from: string;
+  to: string;
+}
+
+export type SourceProblem =
+  | { code: 'NEVER_SYNCED' | 'LAST_SYNC_INCOMPLETE' }
+  | { code: 'LAST_SYNC_FAILED'; errorCode: string | null }
+  | { code: 'SYNC_OUTDATED'; range: DayRange }
+  | { code: 'TRADES_NOT_COVERED'; ranges: DayRange[] }
+  | { code: 'RECORDS_NOT_MAPPED'; count: number };
+
+export interface Completeness {
+  sourcesComplete: boolean;
+  sources: { accountId: string; label: string; source: string; lastSyncAt: string | null; covered: DayRange[]; problems: SourceProblem[] }[];
+  operationsToReview: number;
+  unknownAssets: { asset: string; operations: number }[];
 }
 
 export interface EventSummary {

@@ -43,10 +43,11 @@ export function createJobs(deps?: SyncDeps, reminders?: ReminderService): JobDef
   return jobs;
 }
 
-export async function registerJobs(boss: PgBoss, jobs: readonly JobDefinition[] = createJobs()): Promise<void> {
+/** `pollingIntervalSeconds` defaults to 2 in pg-boss; tests poll more often. */
+export async function registerJobs(boss: PgBoss, jobs: readonly JobDefinition[] = createJobs(), options: { pollingIntervalSeconds?: number } = {}): Promise<void> {
   for (const job of jobs) {
     await boss.createQueue(job.name);
-    await boss.work<object>(job.name, async (batch) => {
+    await boss.work<object>(job.name, options, async (batch) => {
       const results = [];
       for (const item of batch) results.push(await job.handle(item.data));
       return results;

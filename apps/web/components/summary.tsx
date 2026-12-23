@@ -2,17 +2,30 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { Blockers } from './blockers';
 import { CarryForward } from './carry-forward';
+import { Completeness } from './completeness';
 import { Pit38Fields } from './pit38-fields';
-import { api, ApiError, post, type Snapshot } from '@/lib/api';
-import { blockerOperationHrefs } from '@/lib/pit38-details';
+import { api, ApiError, post, type Completeness as CompletenessView, type Snapshot } from '@/lib/api';
 
 export function Summary({ year }: { year: number }) {
   const t = useTranslations('summary');
   const locale = useLocale();
   const [snapshot, setSnapshot] = useState<Snapshot | null | undefined>(undefined);
   const [review, setReview] = useState(0);
+  /** undefined = loading, null = could not be checked */
+  const [completeness, setCompleteness] = useState<CompletenessView | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const request = new AbortController();
+    setCompleteness(undefined);
+    void api<CompletenessView>(`/api/v1/tax-years/${year}/completeness`, { signal: request.signal }).then(
+      (view) => { if (!request.signal.aborted) setCompleteness(view); },
+      () => { if (!request.signal.aborted) setCompleteness(null); },
+    );
+    return () => request.abort();
+  }, [year]);
 
   const load = useCallback(async () => {
     try {
@@ -47,39 +60,17 @@ export function Summary({ year }: { year: number }) {
         <>
           <p className={snapshot.status === 'FINAL' ? 'text-green-600' : 'text-amber-600'}>{snapshot.status === 'FINAL' ? t('final') : t('preliminary')}</p>
           {snapshot.stale && <p className="text-amber-600">{t('stale')}</p>}
+          {completeness === null && <p role="alert" className="text-amber-600">{t('completenessUnknown')}</p>}
+          {completeness?.sourcesComplete === false && <p className="text-amber-600">{t('dataMissing')}</p>}
           {r.fields ? <Pit38Fields key={snapshot.id} result={r} fields={r.fields} /> : <p className="text-[var(--muted)]">{t('unavailable')}</p>}
-          {r.blockers.length > 0 && (
-            <details className="rounded-xl bg-[var(--card)] p-3 text-sm">
-              <summary className="min-h-11 cursor-pointer py-3">{t('blockers')} ({r.blockers.length})</summary>
-              <ul className="list-disc space-y-2 pl-5">
-                {r.blockers.map((blocker, index) => {
-                  const hrefs = blockerOperationHrefs(blocker.entryIds);
-                  return (
-                    <li key={index}>
-                      {blocker.message}
-                      {hrefs.length > 0 && (
-                        <ul>
-                          {hrefs.map((href, operation) => (
-                            <li key={href}>
-                              <Link href={href} prefetch={false} className="inline-flex min-h-11 items-center text-[var(--accent)] underline underline-offset-2">
-                                {hrefs.length === 1 ? t('openOperation') : t('openNumberedOperation', { number: operation + 1 })}
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </details>
-          )}
+          {r.blockers.length > 0 && <Blockers year={year} blockers={r.blockers} />}
           {(r.warnings ?? []).length > 0 && (
             <ul className="rounded-xl bg-[var(--card)] p-3 text-sm text-amber-600">{r.warnings!.map((w, i) => <li key={i}>{w.code === 'CARRY_FORWARD_DISCREPANCY' ? t('carryDiscrepancy') : w.message}</li>)}</ul>
           )}
           <p className="text-xs text-[var(--muted)]">{t('calculated', { date: new Date(snapshot.createdAt).toLocaleString(locale) })}</p>
         </>
       )}
+      {completeness && <Completeness year={year} view={completeness} />}
       <CarryForward year={year} onChange={() => void load()} />
       <div className="flex items-center justify-between rounded-xl bg-[var(--card)] p-3">
         <span>{t('review', { count: review })}</span>

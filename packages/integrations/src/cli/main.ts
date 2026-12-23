@@ -25,7 +25,7 @@ import { previewOkx } from '../okx-eu/preview.js';
 import { BybitEuClient } from '../bybit-eu/client.js';
 import { BYBIT_ADAPTER_VERSION, BYBIT_REPORTS, DEFAULT_BYBIT_REPORTS, syncBybitEu, type BybitReportKey } from '../bybit-eu/sync.js';
 import { MexcClient } from '../mexc/client.js';
-import { MEXC_ADAPTER_VERSION, syncMexc } from '../mexc/sync.js';
+import { MEXC_ADAPTER_VERSION, MEXC_HISTORY_START, syncMexc } from '../mexc/sync.js';
 
 const logger: Logger = {
   info: (m) => process.stderr.write(`${m}\n`),
@@ -128,7 +128,7 @@ async function main(): Promise<void> {
       await syncMexc({
         client,
         output,
-        fromMs: parseUtcDate(values.from ?? '2024-10-01'),
+        fromMs: values.from ? parseUtcDate(values.from) : MEXC_HISTORY_START,
         ...(values.symbols && { symbols: values.symbols.split(',').map((s) => s.trim().toUpperCase()) }),
         logger,
       });

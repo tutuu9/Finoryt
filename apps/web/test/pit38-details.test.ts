@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SnapshotEntry } from '../lib/api.js';
-import { blockerOperationHrefs, entriesByField, formatDecimal, formatPercent, operationHref } from '../lib/pit38-details.js';
+import { entriesByField, formatDecimal, formatPercent, groupBlockers, operationHref } from '../lib/pit38-details.js';
 
 describe('PIT-38 field details', () => {
   it('uses only included lines for each field and keeps lines from the same operation', () => {
@@ -34,19 +34,30 @@ describe('PIT-38 field details', () => {
     expect(entriesByField(undefined)).toEqual({ revenue: [], costsYear: [] });
   });
 
-  it('deduplicates blocker links by operation and ignores entry IDs without an event prefix and suffix', () => {
-    expect(blockerOperationHrefs([
-      'synthetic:sale/1:fee-0',
-      'synthetic:sale/1:revenue',
-      'synthetic-review:review',
-      'legacy-entry',
-      ':missing',
-      'missing:',
-    ])).toEqual([
-      '/operations/detail?id=synthetic%3Asale%2F1',
-      '/operations/detail?id=synthetic-review',
+  it('groups blockers by reason and links each operation once', () => {
+    const review = (id: string) => ({ code: 'NEEDS_REVIEW', message: `Entry ${id} is not classified yet.`, entryIds: [id] });
+    const rate = 'no NBP rate for USD before 2026-05-05.';
+    const sale = '/operations/detail?id=synthetic%3Asale%2F1';
+    expect(
+      groupBlockers([
+        { code: 'RULE_SET_PROVISIONAL', message: 'synthetic' },
+        review('synthetic:sale/1:review'),
+        review('synthetic-review:review'),
+        { code: 'MISSING_RATE', message: `Entry synthetic:sale/1:fee-0: ${rate}`, entryIds: ['synthetic:sale/1:fee-0'] },
+        { code: 'MISSING_RATE', message: `Entry synthetic:sale/1:revenue: ${rate}`, entryIds: ['synthetic:sale/1:revenue'] },
+      ]),
+    ).toEqual([
+      { code: 'RULE_SET_PROVISIONAL', count: 1, items: [] },
+      { code: 'NEEDS_REVIEW', count: 2, items: [{ href: sale, detail: null }, { href: '/operations/detail?id=synthetic-review', detail: null }] },
+      { code: 'MISSING_RATE', count: 2, items: [{ href: sale, detail: rate }] },
     ]);
-    expect(blockerOperationHrefs()).toEqual([]);
+  });
+
+  it('keeps the explanation of a blocker that has no operation to link', () => {
+    const message = 'carry-forward must be non-negative';
+    expect(groupBlockers([{ code: 'INVALID_AMOUNT', message }])).toEqual([{ code: 'INVALID_AMOUNT', count: 1, items: [{ href: null, detail: message }] }]);
+    expect(['legacy-entry', ':missing', 'missing:'].map(operationHref)).toEqual([null, null, null]);
+    expect(groupBlockers([{ code: 'NEEDS_REVIEW', message: 'synthetic', entryIds: ['legacy-entry'] }])).toEqual([{ code: 'NEEDS_REVIEW', count: 1, items: [] }]);
   });
 
   it('formats decimal strings and rates per locale without float conversion', () => {

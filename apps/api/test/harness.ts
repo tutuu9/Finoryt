@@ -21,7 +21,7 @@ import { NBP_FETCH } from '../src/tax/tax.module.js';
 import { createJobs, registerJobs } from '../src/worker/jobs.js';
 import { fakeNbpFetch } from './fake-nbp.js';
 import { fakeOkxFetch } from './fake-okx.js';
-import { TEST_ORIGIN, testConfig } from './helpers.js';
+import { FAST_POLLING, TEST_ORIGIN, testConfig } from './helpers.js';
 
 export const dockerAvailable = await getContainerRuntimeClient().then(
   () => true,
@@ -64,7 +64,7 @@ export async function startHarness(options: { env?: Record<string, string> } = {
   const worker = new PgBoss({ connectionString: url, schema: PGBOSS_SCHEMA });
   await worker.start();
   const cipher = new CredentialCipher(config.credentialKeys);
-  await registerJobs(worker, createJobs({ prisma, cipher, okxClient: (c) => new OkxEuClient({ credentials: { apiKey: c.apiKey, apiSecret: c.apiSecret, passphrase: c.passphrase ?? '' }, fetch: okx.fetch, sleep: noSleep }) }));
+  await registerJobs(worker, createJobs({ prisma, cipher, okxClient: (c) => new OkxEuClient({ credentials: { apiKey: c.apiKey, apiSecret: c.apiSecret, passphrase: c.passphrase ?? '' }, fetch: okx.fetch, sleep: noSleep }) }), FAST_POLLING);
 
   const createUser = async (email: string, password: string) => (await app.get(AuthService).createUserWithPassword({ email, password, name: email.split('@')[0] as string })).id;
   const signIn = async (email: string, password: string) => {

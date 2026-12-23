@@ -1,12 +1,15 @@
 import { AuthGate } from '@/components/auth-gate';
 import { Operations } from '@/components/operations';
 
-export default async function OperationsPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
+type Params = Partial<Record<'year' | 'type' | 'review' | 'q', string>>;
+
+export default async function OperationsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const now = new Date();
-  const year = Number((await searchParams).year) || (now.getUTCMonth() < 4 ? now.getUTCFullYear() - 1 : now.getUTCFullYear());
+  const { year: requested, ...filters } = await searchParams;
+  const year = Number(requested) || (now.getUTCMonth() < 4 ? now.getUTCFullYear() - 1 : now.getUTCFullYear());
   return (
     <AuthGate>
-      <Operations year={year} />
+      <Operations year={year} initial={filters} />
     </AuthGate>
   );
 }

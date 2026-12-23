@@ -10,7 +10,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { getContainerRuntimeClient } from 'testcontainers';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BybitEuClient, OkxEuClient } from '@finoryt/integrations';
+import { BybitEuClient, MexcClient, OkxEuClient } from '@finoryt/integrations';
 import { PgBoss } from 'pg-boss';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -23,10 +23,11 @@ import { configureApp } from '../src/bootstrap.js';
 import { PGBOSS_SCHEMA } from '../src/jobs/job-queue.js';
 import { SyncService } from '../src/sync/sync.service.js';
 import { createJobs, registerJobs } from '../src/worker/jobs.js';
+import { fakeMexcFetch } from './fake-mexc.js';
 import { fakeOkxFetch } from './fake-okx.js';
 import { fakeNbpFetch } from './fake-nbp.js';
 import { NBP_FETCH } from '../src/tax/tax.module.js';
-import { TEST_ORIGIN, testConfig } from './helpers.js';
+import { FAST_POLLING, TEST_ORIGIN, testConfig } from './helpers.js';
 
 const dockerAvailable = await getContainerRuntimeClient().then(
   () => true,
@@ -76,6 +77,7 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
   let accountId: string;
   let cipher: CredentialCipher;
   const okx = fakeOkxFetch();
+  const mexc = fakeMexcFetch();
   const nbp = fakeNbpFetch();
 
   const waitForRun = async (runId: string): Promise<{ status: string; stats: Record<string, unknown>; errorCode: string | null }> => {
@@ -93,6 +95,7 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
     okxClient: (c: { apiKey: string; apiSecret: string; passphrase?: string }) =>
       new OkxEuClient({ credentials: { apiKey: c.apiKey, apiSecret: c.apiSecret, passphrase: c.passphrase ?? '' }, fetch: okx.fetch, sleep: noSleep }),
     bybitClient: (c: { apiKey: string; apiSecret: string }) => new BybitEuClient({ credentials: { apiKey: c.apiKey, apiSecret: c.apiSecret }, fetch: bybitFetch, sleep: noSleep }),
+    mexcClient: (c: { apiKey: string; apiSecret: string }) => new MexcClient({ credentials: { apiKey: c.apiKey, apiSecret: c.apiSecret }, fetch: mexc.fetch, sleep: noSleep }),
     bybitFetch,
     bybitSleep: noSleep,
     orcConverter: fakeOrcConverter,
@@ -118,7 +121,7 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
 
     worker = new PgBoss({ connectionString: url, schema: PGBOSS_SCHEMA });
     await worker.start();
-    await registerJobs(worker, createJobs(jobDeps()));
+    await registerJobs(worker, createJobs(jobDeps()), FAST_POLLING);
 
     userId = (await app.get(AuthService).createUserWithPassword(USER)).id;
     agent = request.agent(app.getHttpServer());
@@ -133,13 +136,12 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
     await container?.stop();
   });
 
-  it('refuses to sync without credentials and for sources without in-app sync', async () => {
+  it('refuses to sync without credentials', async () => {
     expect(JSON.parse((await agent.post(`/api/v1/accounts/${accountId}/sync`).set('Origin', TEST_ORIGIN).expect(422)).text)).toMatchObject({ code: 'CREDENTIAL_NOT_FOUND' });
-    const bybit = (await agent.post('/api/v1/accounts').set('Origin', TEST_ORIGIN).send({ source: 'BYBIT_EU', label: 'Bybit' }).expect(201)).body.id;
-    const mexc = (await agent.post('/api/v1/accounts').set('Origin', TEST_ORIGIN).send({ source: 'MEXC', label: 'MEXC' }).expect(201)).body.id;
-    expect(JSON.parse((await agent.post(`/api/v1/accounts/${mexc}/sync`).set('Origin', TEST_ORIGIN).expect(422)).text)).toMatchObject({ code: 'SOURCE_SYNC_NOT_SUPPORTED' });
-    // Bybit EU is supported now: without keys it is refused for the missing credential only.
-    expect(JSON.parse((await agent.post(`/api/v1/accounts/${bybit}/sync`).set('Origin', TEST_ORIGIN).expect(422)).text)).toMatchObject({ code: 'CREDENTIAL_NOT_FOUND' });
+    for (const source of ['BYBIT_EU', 'MEXC']) {
+      const id = (await agent.post('/api/v1/accounts').set('Origin', TEST_ORIGIN).send({ source, label: source }).expect(201)).body.id;
+      expect(JSON.parse((await agent.post(`/api/v1/accounts/${id}/sync`).set('Origin', TEST_ORIGIN).expect(422)).text)).toMatchObject({ code: 'CREDENTIAL_NOT_FOUND' });
+    }
   });
 
   it('first sync stores raw records, events, legs and classifications', async () => {
@@ -178,7 +180,7 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
       expect(JSON.parse((await agent.post(`/api/v1/accounts/${accountId}/sync`).set('Origin', TEST_ORIGIN).expect(409)).text)).toMatchObject({ code: 'SYNC_ALREADY_RUNNING' });
       await expect(prisma.syncRun.create({ data: { userId, accountId, origin: 'API', adapterVersion: 'x' } })).rejects.toMatchObject({ code: 'P2002' });
     } finally {
-      await registerJobs(worker, createJobs(jobDeps()).filter((j) => j.name === 'sync.account'));
+      await registerJobs(worker, createJobs(jobDeps()).filter((j) => j.name === 'sync.account'), FAST_POLLING);
     }
     const pending = await prisma.syncRun.findFirstOrThrow({ where: { accountId, status: { in: ['QUEUED', 'RUNNING'] } } });
     expect(['SUCCEEDED', 'PARTIAL']).toContain((await waitForRun(pending.id)).status);
@@ -314,6 +316,22 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
     expect(kept.decidedBy).toBe(userId);
   });
 
+  it('a deposit stored while still pending becomes an operation once the exchange reports it as credited', async () => {
+    // State after an earlier sync that saw the deposit before it was credited: raw record only, no event.
+    const event = await prisma.ledgerEvent.findFirstOrThrow({ where: { accountId, type: 'TRANSFER_IN' } });
+    const key = event.rawKeys[0]!;
+    const raw = await prisma.rawRecord.findFirstOrThrow({ where: { accountId, idempotencyKey: key } });
+    const credited = raw.payload as Record<string, unknown>;
+    await prisma.ledgerEvent.delete({ where: { id: event.id } });
+    await prisma.rawRecord.update({ where: { id: raw.id }, data: { payload: { ...credited, state: '0' } as never } });
+
+    await prisma.syncRun.updateMany({ where: { accountId, status: { in: ['SUCCEEDED', 'PARTIAL'] } }, data: { periodTo: new Date('2026-03-01T00:00:00Z') } });
+    const run = await waitForRun((await agent.post(`/api/v1/accounts/${accountId}/sync`).set('Origin', TEST_ORIGIN).expect(202)).body.id);
+    expect(run.stats).toMatchObject({ rawInserted: 0, eventsInserted: 1 });
+    expect(await prisma.ledgerEvent.count({ where: { id: event.id } })).toBe(1);
+    expect((await prisma.rawRecord.findUniqueOrThrow({ where: { id: raw.id } })).payload).toEqual(credited);
+  });
+
   it('Bybit EU: reports are downloaded, converted from ORC and mapped into the ledger', async () => {
     const bybit = await prisma.exchangeAccount.findFirstOrThrow({ where: { userId, source: 'BYBIT_EU' } });
     await agent.put(`/api/v1/accounts/${bybit.id}/credentials`).set('Origin', TEST_ORIGIN).send({ apiKey: 'readonly-bybit-synthetic', apiSecret: 'synthetic-bybit-secret' }).expect(200);
@@ -330,5 +348,31 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
     // Idempotent: a second run adds nothing.
     const again = await waitForRun((await agent.post(`/api/v1/accounts/${bybit.id}/sync`).set('Origin', TEST_ORIGIN).expect(202)).body.id);
     expect(again.stats).toMatchObject({ rawInserted: 0, eventsInserted: 0 });
+  });
+
+  it('MEXC: recent trades, transfers and dust conversions are mapped into the ledger', async () => {
+    const account = await prisma.exchangeAccount.findFirstOrThrow({ where: { userId, source: 'MEXC' } });
+    const start = async () => waitForRun((await agent.post(`/api/v1/accounts/${account.id}/sync`).set('Origin', TEST_ORIGIN).expect(202)).body.id);
+    await agent.put(`/api/v1/accounts/${account.id}/credentials`).set('Origin', TEST_ORIGIN).send({ apiKey: 'readonly-mexc-synthetic', apiSecret: 'synthetic-mexc-secret' }).expect(200);
+
+    const run = await start();
+    // The fixture has malformed records on purpose: they are reported and the rest is kept.
+    expect(run).toMatchObject({ status: 'PARTIAL', errorCode: null });
+    expect(run.stats).toMatchObject({ unmapped: 3, issues: { 'spot-trades: qty is a JSON number; expected a string': 1, 'spot-trades: missing isBuyer': 1, 'deposits: unexpected status': 1 } });
+    const events = await prisma.ledgerEvent.findMany({ where: { accountId: account.id }, include: { classifications: true } });
+    const kind = (key: string) => events.find((e) => e.id === `${account.id}:${key}`)?.classifications[0]?.kind;
+    expect([kind('ext:spot-trades:t-buy'), kind('ext:spot-trades:t-sell'), kind('ext:spot-trades:t-vc'), kind('ext:withdrawals:w-1')]).toEqual(['VC_BUY', 'VC_SELL', 'VC_TO_VC', 'OWN_TRANSFER']);
+    expect(await prisma.rawRecord.count({ where: { accountId: account.id, dataset: 'balances' } })).toBe(0);
+
+    const coverage = (await agent.get(`/api/v1/accounts/${account.id}/coverage`).expect(200)).body;
+    expect(coverage.datasets.find((d: { name: string }) => d.name === 'spot-trades')).toMatchObject({ from: '2026-12-01T10:00:00.000Z', historyLimit: expect.stringContaining('1 month') });
+    expect(coverage.limitations.join(' ')).toContain('P2P');
+
+    // Second sync: nothing is duplicated, and assets that left the balances are still queried.
+    mexc.balances.length = 0;
+    const again = await start();
+    expect(again.stats).toMatchObject({ rawInserted: 0, eventsInserted: 0, unmapped: 3 });
+    expect(await prisma.ledgerEvent.count({ where: { accountId: account.id } })).toBe(events.length);
+    expect(again.stats.rawFetched).toBe(run.stats.rawFetched);
   });
 });

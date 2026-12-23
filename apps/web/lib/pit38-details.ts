@@ -1,4 +1,4 @@
-import type { SnapshotEntry, SourceField } from './api.js';
+import type { Blocker, SnapshotEntry, SourceField } from './api.js';
 
 type IncludedEntry = SnapshotEntry & { pln: string };
 
@@ -23,8 +23,28 @@ export function operationHref(entryId: string): string | null {
   return eventId ? `/operations/detail?id=${encodeURIComponent(eventId)}` : null;
 }
 
-export function blockerOperationHrefs(entryIds: readonly string[] = []): string[] {
-  return [...new Set(entryIds.map(operationHref).filter((href) => href !== null))];
+export interface BlockerGroup {
+  code: string;
+  count: number;
+  /** Affected operations, with the engine's explanation when it says more than the group title. */
+  items: { href: string | null; detail: string | null }[];
+}
+
+/** One group per blocker code, so a hundred operations to review are one line instead of a hundred. */
+export function groupBlockers(blockers: readonly Blocker[]): BlockerGroup[] {
+  const groups = new Map<string, BlockerGroup>();
+  for (const { code, message, entryIds = [] } of blockers) {
+    const group = groups.get(code) ?? { code, count: 0, items: [] };
+    groups.set(code, group);
+    group.count += 1;
+    // "Entry <id>: no NBP rate…" → "no NBP rate…": the link already identifies the operation.
+    const detail = code === 'NEEDS_REVIEW' ? null : entryIds.reduce((text, id) => text.replace(`Entry ${id}: `, ''), message);
+    for (const href of new Set(entryIds.map(operationHref))) {
+      if ((href ?? detail) !== null && !group.items.some((item) => item.href === href && item.detail === detail)) group.items.push({ href, detail });
+    }
+    if (entryIds.length === 0 && code === 'INVALID_AMOUNT') group.items.push({ href: null, detail });
+  }
+  return [...groups.values()];
 }
 
 /** Locale-formats a decimal string without converting it to a float. */

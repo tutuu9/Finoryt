@@ -8,7 +8,7 @@ The same trade may arrive from a file export and later from an API sync, or from
 
 ## Decision
 
-Every source record (file row or API item) is stored as an immutable `RawRecord` with `origin`, payload, original time string and an idempotency key. Adapters map RawRecords to the common `Event`+`Legs` shape. External IDs are the preferred key so that file and API copies collapse to one event.
+Every source record (file row or API item) is stored as an immutable `RawRecord` (exception since 2026-12-22: a pending record without an operation is replaced by its newer state, see [data-model](../architecture/data-model.md#corrections-and-audit)) with `origin`, payload, original time string and an idempotency key. Adapters map RawRecords to the common `Event`+`Legs` shape. External IDs are the preferred key so that file and API copies collapse to one event.
 
 ## Consequences
 
