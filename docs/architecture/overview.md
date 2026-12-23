@@ -51,7 +51,7 @@ The web report opens the included revenue and cost lines from its saved snapshot
 
 ## Background jobs
 
-pg-boss on PostgreSQL (ADR-0007): imports, rate prefetch, recalculation, export, reminders. Every job carries `userId` and re-checks ownership.
+pg-boss on PostgreSQL (ADR-0007): imports, rate prefetch, recalculation, export, reminders, scheduled sync. Every job that works on one user's data carries `userId` and re-checks ownership; the two scheduled jobs (`reminders.daily`, `sync.schedule`) go through all users and handle each one separately.
 
 ## Shared model for files and APIs
 

@@ -59,7 +59,7 @@ model TelegramLink {
   @@index([userId])
 }
 
-/// Delivered tax reminders; the unique key makes daily runs idempotent.
+/// Delivered tax reminders and sync failure notices; the unique key makes repeated runs idempotent.
 model ReminderDelivery {
   id      String   @id @default(uuid()) @db.Uuid
   userId  String   @db.Uuid
@@ -168,6 +168,8 @@ model ExchangeAccount {
   userId    String     @db.Uuid
   source    SourceKind
   label     String
+  /// Scheduled syncs (#50); they also need stored credentials.
+  autoSync  Boolean    @default(true)
   createdAt DateTime   @default(now()) @db.Timestamptz(3)
 
   user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -205,12 +207,18 @@ enum SyncStatus {
   PARTIAL
 }
 
+enum SyncTrigger {
+  USER
+  SCHEDULE
+}
+
 /// One sync (API) or import (file) run.
 model SyncRun {
   id             String     @id @default(uuid()) @db.Uuid
   userId         String     @db.Uuid
   accountId      String     @db.Uuid
   origin         RawOrigin
+  trigger        SyncTrigger @default(USER)
   adapterVersion String
   status         SyncStatus @default(QUEUED)
   periodFrom     DateTime?  @db.Timestamptz(3)

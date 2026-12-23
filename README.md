@@ -38,11 +38,11 @@ Node.js · TypeScript · NestJS · PostgreSQL · Prisma · Next.js · Tailwind �
 |---|---|---|
 | [OKX EU](docs/integrations/okx-eu.md) | Read-only sync in the app. Older trading bills can be downloaded with the CLI. | Mapping checked against the structure of a real-account sync. Spot fills cover the last three months. Quarterly archive imports and P2P payment matching are pending. |
 | [Bybit EU](docs/integrations/bybit-eu.md) | Read-only sync in the app (Tax API reports). CLI download is also available. | Mapping tested with synthetic data based on the official documentation; the trade report was also checked against the structure of a real export. The Tax API has no convert or swap report. |
-| [MEXC](docs/integrations/mexc.md) | Read-only sync of recent activity in the app. | Mapping follows the official documentation and has not been checked on a real account. The API returns spot trades for the last month only, so sync at least once a month. The exchange's web export provides history from October 2024 onward; importing it is pending. |
+| [MEXC](docs/integrations/mexc.md) | Read-only sync of recent activity in the app. | Mapping follows the official documentation and has not been checked on a real account. The API returns spot trades for the last month only, so Finoryt syncs MEXC every day unless you turn automatic sync off. The exchange's web export provides history from October 2024 onward; importing it is pending. |
 | [Revolut Personal](docs/integrations/revolut.md), [ZEN.COM Personal](docs/integrations/zen.md) | Statement import for payment evidence is planned. | Statement formats await verification on real files. |
 | [NBP](docs/integrations/nbp.md) | Table A exchange rates for tax calculations. | Rate selection was checked against live EUR data. Missing rates make a calculation preliminary. |
 
-The PIT-38 summary shows which days of the tax year each exchange account covers and what is missing.
+The PIT-38 summary shows which days of the tax year each exchange account covers and what is missing. Accounts with a stored key are synced automatically: MEXC daily, OKX EU and Bybit EU weekly.
 
 See the [integration CLI guide](packages/integrations/README.md) for private local downloads. Operations that need manual review, such as unsupported product types, can keep a calculation preliminary.
 

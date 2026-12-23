@@ -78,6 +78,10 @@ model AuditLog        { id String @id; userId String; actor String; action Strin
 2. Otherwise `hash:<sha256(normalized row)>:<occurrence>` where `occurrence` = 1..n for identical rows within the **same file**. Re-uploading the same file reproduces the same keys (no duplicates); two legitimately identical trades in one file are kept as occurrences 1 and 2.
 3. Cross-file identical rows without IDs (overlapping periods) → `MatchLink(kind=DUPLICATE, status=SUGGESTED)`; the user confirms.
 
+## Scheduled sync
+
+`ExchangeAccount.autoSync` (default true) turns the [automatic sync](../../apps/api/README.md#automatic-sync) of an account on or off. `SyncRun.trigger` (`USER`, `SCHEDULE`) tells who started a run. The next start is not stored: it follows from the run journal. Failure notices are claimed in `ReminderDelivery` with the key `sync-failed:<first failed run>:<reason>`.
+
 ## Corrections and audit
 
 A raw record that backs an operation is never modified. A record stored before it was final (e.g. a pending deposit) has no operation yet; its payload is replaced when the exchange reports a newer state. Manual edits create a new `Classification` (superseding the previous) or an `ADJUSTMENT` event with reason. Every change writes `AuditLog`. Deleting a document referenced by a snapshot marks the snapshot as "evidence removed" — its numbers stay reproducible because the snapshot stores the inputs it used.

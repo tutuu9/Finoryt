@@ -215,7 +215,7 @@ describe.skipIf(!dockerAvailable)('in-app sync', { timeout: 180_000 }, () => {
     const run = await prisma.syncRun.create({ data: { userId, accountId, origin: 'API', adapterVersion: 'x' } });
     const failing = fakeOkxFetch({ failConfig: true });
     const service = new SyncService({ prisma, cipher, okxClient: (c) => new OkxEuClient({ credentials: { apiKey: c.apiKey, apiSecret: c.apiSecret, passphrase: c.passphrase ?? '' }, fetch: failing.fetch, sleep: noSleep }) });
-    expect(await service.run({ userId, accountId, syncRunId: run.id })).toMatchObject({ status: 'FAILED', errorCode: 'EXCHANGE_ERROR' });
+    expect(await service.run({ userId, accountId, syncRunId: run.id })).toMatchObject({ status: 'FAILED', errorCode: 'KEY_REJECTED' });
     const stored = await prisma.syncRun.findUniqueOrThrow({ where: { id: run.id } });
     expect(stored.errorMessage).toContain('401');
     expect(stored.errorMessage).not.toContain('synthetic-secret-value');

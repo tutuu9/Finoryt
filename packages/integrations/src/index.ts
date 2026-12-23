@@ -14,3 +14,4 @@ export * from './okx-eu/preview.js';
 export * from './bybit-eu/map.js';
 export * from './mexc/map.js';
 export * from './trade-history.js';
+export * from './key-errors.js';

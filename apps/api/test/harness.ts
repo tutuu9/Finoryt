@@ -17,6 +17,8 @@ import { CREDENTIAL_VERIFIER } from '../src/accounts/credential-verifier.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { configureApp } from '../src/bootstrap.js';
 import { PGBOSS_SCHEMA } from '../src/jobs/job-queue.js';
+import { AutoSyncService } from '../src/sync/auto-sync.js';
+import { SyncRunsService } from '../src/sync/sync.module.js';
 import { NBP_FETCH } from '../src/tax/tax.module.js';
 import { createJobs, registerJobs } from '../src/worker/jobs.js';
 import { fakeNbpFetch } from './fake-nbp.js';
@@ -64,7 +66,9 @@ export async function startHarness(options: { env?: Record<string, string> } = {
   const worker = new PgBoss({ connectionString: url, schema: PGBOSS_SCHEMA });
   await worker.start();
   const cipher = new CredentialCipher(config.credentialKeys);
-  await registerJobs(worker, createJobs({ prisma, cipher, okxClient: (c) => new OkxEuClient({ credentials: { apiKey: c.apiKey, apiSecret: c.apiSecret, passphrase: c.passphrase ?? '' }, fetch: okx.fetch, sleep: noSleep }) }), FAST_POLLING);
+  // Registered without its cron schedule: a test sends the job when it needs it.
+  const autoSync = new AutoSyncService(prisma, new SyncRunsService(prisma, { send: (name, data, options) => worker.send(name, data, options ?? {}) }), null);
+  await registerJobs(worker, createJobs({ prisma, cipher, okxClient: (c) => new OkxEuClient({ credentials: { apiKey: c.apiKey, apiSecret: c.apiSecret, passphrase: c.passphrase ?? '' }, fetch: okx.fetch, sleep: noSleep }) }, undefined, autoSync), FAST_POLLING);
 
   const createUser = async (email: string, password: string) => (await app.get(AuthService).createUserWithPassword({ email, password, name: email.split('@')[0] as string })).id;
   const signIn = async (email: string, password: string) => {
