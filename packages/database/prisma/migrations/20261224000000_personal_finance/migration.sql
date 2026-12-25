@@ -1,0 +1,18 @@
+ALTER TYPE "SourceKind" ADD VALUE 'MBANK';
+ALTER TYPE "SourceKind" ADD VALUE 'XTB';
+ALTER TYPE "SourceKind" ADD VALUE 'TRADING_212';
+ALTER TABLE "FxRate" ADD COLUMN "publishedMid" TEXT;
+ALTER TABLE "RawRecord" ADD COLUMN "fileRow" INTEGER;
+ALTER TABLE "LedgerEvent" ADD COLUMN "financeKind" TEXT, ADD COLUMN "category" TEXT;
+
+CREATE TABLE "FinancePlan" (
+    "id" UUID NOT NULL PRIMARY KEY,
+    "userId" UUID NOT NULL REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    "kind" TEXT NOT NULL,
+    "label" TEXT NOT NULL,
+    "currency" TEXT NOT NULL,
+    "amount" DECIMAL(38,18) NOT NULL,
+    "saved" DECIMAL(38,18) NOT NULL,
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX "FinancePlan_userId_idx" ON "FinancePlan"("userId");

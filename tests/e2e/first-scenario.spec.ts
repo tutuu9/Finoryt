@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import en from '../../apps/web/messages/en.json' with { type: 'json' };
 import pl from '../../apps/web/messages/pl.json' with { type: 'json' };
+import { formatDay, formatMoney, formatPercent } from '../../apps/web/lib/format.js';
 import { Dec } from '../../packages/shared/src/decimal.js';
 
 const year = 2025;
@@ -380,5 +381,136 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
       .getByText(messages.summary.blockers + ' (' + provisional.result.blockers.length + ')', { exact: true })
       .click();
     await expect(page.getByText('no NBP rate for USD', { exact: false })).toBeVisible();
+  });
+
+  await test.step('import an XLSX wallet and inspect expenses and a scenario', async () => {
+    const t = messages.finance;
+    await page.goto('/accounts');
+    await page.locator('select[name="source"]').selectOption('MBANK');
+    await page.getByPlaceholder(messages.accounts.label).fill('Test bank');
+    await page.getByRole('button', { name: messages.accounts.add, exact: true }).click();
+    const card = page.getByRole('article').filter({ hasText: 'Test bank' });
+    await card.getByText(t.upload, { exact: true }).click();
+    await card.locator('input[type=file]').setInputFiles('tests/fixtures/synthetic/wallet.xlsx');
+    await card.getByRole('button', { name: t.preview }).click();
+    await card.getByRole('button', { name: t.confirm }).click();
+    await expect(card.getByRole('status')).toContainText(t.done);
+    await page.locator('select[name="source"]').selectOption('TRADING_212');
+    await page.getByPlaceholder(messages.accounts.label).fill('Test broker');
+    await page.getByRole('button', { name: messages.accounts.add, exact: true }).click();
+    const broker = page.getByRole('article').filter({ hasText: 'Test broker' });
+    await broker.getByPlaceholder('API key').fill('synthetic-read-key');
+    await broker.getByPlaceholder('API secret').fill('synthetic-read-secret');
+    await broker.getByRole('button', { name: messages.accounts.saveKeys }).click();
+    await broker.getByRole('button', { name: t.positions }).click();
+    await expect(broker.getByText(/0.5 × SYNTH/)).toBeVisible();
+    page.once('dialog', (d) => d.accept());
+    await broker.getByRole('button', { name: t.fills }).click();
+    await expect(broker.getByRole('status')).toContainText(t.skipped.replace('{count}', '0'));
+    for(const source of ['REVOLUT','ZEN']){
+      await page.locator('select[name="source"]').selectOption(source);
+      await page.getByPlaceholder(messages.accounts.label).fill('Import '+source);
+      await page.getByRole('button',{name:messages.accounts.add,exact:true}).click();
+      const item=page.getByRole('article').filter({hasText:'Import '+source});
+      await item.getByText(t.upload,{exact:true}).click();
+      await item.locator('input[type=file]').setInputFiles('tests/fixtures/synthetic/exports/'+source.toLowerCase()+'.csv');
+      await item.getByRole('button',{name:t.preview}).click();
+      await item.getByRole('button',{name:t.confirm}).click();
+      await expect(item.getByRole('status')).toContainText(t.done);
+    }
+    for(const [item,file] of [[card,'reconcile-bank.csv'],[broker,'reconcile-broker.csv']] as const){
+      if(!await item.locator('input[type=file]').isVisible())await item.getByText(t.upload,{exact:true}).click();
+      await item.locator('input[type=file]').setInputFiles('tests/fixtures/synthetic/'+file);
+      await item.getByRole('button',{name:t.preview}).click();
+      await item.getByRole('button',{name:t.confirm}).click();
+      await expect(item.getByRole('status').filter({hasText:t.done})).toBeVisible();
+    }
+    await page.goto('/finance');
+    await page.locator('input[type=month]').fill('2026-03');
+    await expect(page.getByText('2011 PLN', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('0.5 ETF:SYNTH', { exact: true })).toBeVisible();
+    await page.locator('input[name=question]').fill(t.expenses);
+    await page.getByRole('button', { name: t.send, exact: true }).click();
+    await expect(page.getByText(t.expenses+' (2)', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: t.plans }).click();
+    await page.locator('input[name=monthlyIncome]').fill('1000');
+    await page.getByRole('button', { name: t.project }).click();
+    await expect(page.getByText('2026-04', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: t.activity }).click();
+    await expect(page.getByText('Synthetic purchase')).toBeVisible();
+    await expect(page.getByText(t.pairAUTO)).toHaveCount(2);
+    await page.getByText('Transfer to wallet',{exact:true}).click();
+    await page.getByRole('button',{name:t.pairYes}).click();
+    await expect(page.getByText(t.pairCONFIRMED)).toHaveCount(2);
+    await page.getByRole('button',{name:t.pairNo}).click();
+    await expect(page.locator('details[open]').getByText(t.pairRejected,{exact:false})).toBeVisible();
+    await page.locator('input[type=month]').fill('2026-04');
+    await page.getByRole('button',{name:t.reconcile,exact:true}).click();
+    const group=(name:string)=>page.getByRole('article').filter({hasText:name});
+    const dup=group(t.groupDUPLICATE), split=group(t.groupSPLIT);
+    await expect(group(t.groupFX)).toContainText('3.85 PLN');
+    await dup.getByRole('button',{name:t.keep}).first().click();
+    await expect(dup).toContainText(t.excluded);
+    await split.getByRole('button',{name:t.groupYes}).click();
+    await expect(split).toContainText(t.matchCONFIRMED);
+    await dup.getByRole('button',{name:t.unlink}).click();
+    await expect(dup).toContainText(t.matchREJECTED);
+    await page.getByRole('button',{name:t.activity,exact:true}).click();
+    await expect(page.getByText('Stock split',{exact:true})).toBeVisible();
+  });
+
+  await test.step('save a scenario, check stated balances and value the portfolio', async () => {
+    const { finance, scenarios, balances, portfolio } = messages;
+    const money = (value: string, signed = false) => formatMoney(value, 'PLN', language, signed);
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+
+    await button(finance.plans).click();
+    await page.locator('input[name=monthlyIncome]').fill('1000');
+    await button(finance.project).click();
+    await page.locator('input[name=scenarioName]').fill('Synthetic half-year');
+    await button(scenarios.save).click();
+    const scenario = page.getByRole('article').filter({ hasText: 'Synthetic half-year' });
+    await expect(scenario).toContainText(scenarios.result.replace('{month}', '2026-10'));
+    await page.reload();
+    await page.locator('input[type=month]').fill('2026-04');
+    await button(finance.plans).click();
+    await expect(scenario).toContainText(scenarios.result.replace('{month}', '2026-10'));
+
+    // The two payments left apart above are one payment: the balance stated by the bank shows it.
+    await button(finance.reconcile).click();
+    await page.getByText(balances.add, { exact: true }).click();
+    for (const [date, balance] of [['2026-03-31', '4000'], ['2026-04-30', '3836,40']] as const) {
+      await page.locator('select[name=accountId]').selectOption({ label: 'Test bank' });
+      await page.locator('input[name=date]').fill(date);
+      await page.locator('input[name=balance]').fill(balance);
+      await button(balances.save).click();
+      await expect(page.getByRole('listitem').filter({ hasText: formatDay(date, language) }).first()).toBeVisible();
+    }
+    const difference = page.getByRole('listitem').filter({ hasText: balances.difference });
+    await expect(difference).toContainText(money('47.6', true));
+    await expect(difference).toContainText('Demo payment');
+    await expect(difference).toContainText('Demo second reference');
+
+    // 0.007 BTC at 15000 EUR and the NBP rate 4.25, two shares at 80 PLN, half a fund unit at 20 EUR.
+    await button(finance.portfolio).click();
+    await button(portfolio.update).click();
+    await expect(page.getByRole('status')).toContainText(portfolio.updated.replace('{count}', ''));
+    // The table under the chart repeats these amounts, so look at the holding and at the headline themselves.
+    const [holding, headline] = [page.locator('b'), page.locator('p')];
+    await expect(holding.filter({ hasText: money('446.25') })).toBeVisible();
+    await expect(headline.filter({ hasText: money('648.75') })).toBeVisible();
+    // Bitcoin: 199 EUR received for 102 EUR paid. Shares: 159 PLN received and 160 PLN left for 242 PLN paid.
+    await expect(page.getByRole('row').filter({ hasText: portfolio.periods.ALL })).toContainText(money('489.25', true));
+    await expect(page.getByRole('row').filter({ hasText: portfolio.periods.MONTH })).toContainText(
+      formatPercent('10.54', language),
+    );
+    await expect(page.getByRole('slider', { name: portfolio.chart })).toBeVisible();
+    await page.getByText(portfolio.prices, { exact: true }).click();
+    await page.locator('select[name=asset]').selectOption('STOCK:XYZ');
+    await page.locator('input[name=date]').fill('2026-04-30');
+    await page.locator('input[name=price]').fill('100');
+    await button(portfolio.savePrice).click();
+    await expect(page.getByRole('status').filter({ hasText: portfolio.saved })).toBeVisible();
+    await expect(headline.filter({ hasText: money('688.75') })).toBeVisible();
   });
 });

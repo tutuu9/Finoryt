@@ -36,6 +36,22 @@ services:
       timeout: 3s
       retries: 20
 
+  backup:
+    profiles: ['backup']
+    build:
+      context: ./deploy
+      dockerfile: backup.Dockerfile
+    environment:
+      PGHOST: db
+      PGUSER: finoryt
+      PGDATABASE: finoryt
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      BACKUP_RECIPIENT: ${BACKUP_RECIPIENT:-}
+    volumes:
+      - encrypted-backups:/backups
+    depends_on:
+      db: { condition: service_healthy }
+
   migrate:
     <<: *app
     restart: 'no'
@@ -71,7 +87,7 @@ services:
     <<: *app
     command: ['sh', '-c', 'cd apps/web && npx next start -p 3001 -H 0.0.0.0']
     environment:
-      <<: *env
+      NODE_ENV: production
       API_URL: http://api:3000
     depends_on:
       api: { condition: service_healthy }
@@ -94,5 +110,6 @@ services:
 
 volumes:
   db-data:
+  encrypted-backups:
   caddy-data:
   caddy-config:

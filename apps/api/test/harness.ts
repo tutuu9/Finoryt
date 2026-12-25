@@ -18,7 +18,9 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { configureApp } from '../src/bootstrap.js';
 import { PGBOSS_SCHEMA } from '../src/jobs/job-queue.js';
 import { NBP_FETCH } from '../src/tax/tax.module.js';
+import { MARKET_FETCH } from '../src/finance/portfolio.controller.js';
 import { createJobs, registerJobs } from '../src/worker/jobs.js';
+import { fakeMarket } from './fake-market.js';
 import { fakeNbpFetch } from './fake-nbp.js';
 import { fakeOkxFetch } from './fake-okx.js';
 import { FAST_POLLING, TEST_ORIGIN, testConfig } from './helpers.js';
@@ -35,6 +37,7 @@ export interface Harness {
   agent: ReturnType<typeof request.agent>;
   userId: string;
   accountId: string;
+  market: ReturnType<typeof fakeMarket>;
   signIn(email: string, password: string): Promise<ReturnType<typeof request.agent>>;
   createUser(email: string, password: string): Promise<string>;
   stop(): Promise<void>;
@@ -50,12 +53,15 @@ export async function startHarness(options: { env?: Record<string, string> } = {
   const config = testConfig(url, options.env);
   const okx = fakeOkxFetch();
   const nbp = fakeNbpFetch();
+  const market = fakeMarket();
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)] })
     .overrideProvider(CREDENTIAL_VERIFIER)
     .useValue({ verify: async () => ({ status: 'verified', permission: 'read_only' }) })
     .overrideProvider(NBP_FETCH)
     .useValue(nbp.fetch)
+    .overrideProvider(MARKET_FETCH)
+    .useValue(market.fetch)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false, bodyParser: false });
   await configureApp(app, config);
@@ -91,6 +97,7 @@ export async function startHarness(options: { env?: Record<string, string> } = {
     agent,
     userId,
     accountId,
+    market,
     signIn,
     createUser,
     async stop() {

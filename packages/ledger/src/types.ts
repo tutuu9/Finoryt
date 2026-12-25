@@ -10,7 +10,7 @@
  * - Timestamps are ISO-8601 instants (UTC); the tax date is derived in Europe/Warsaw.
  */
 
-export type SourceKind = 'OKX_EU' | 'BYBIT_EU' | 'MEXC' | 'REVOLUT' | 'ZEN' | 'MANUAL';
+export type SourceKind = 'OKX_EU' | 'BYBIT_EU' | 'MEXC' | 'REVOLUT' | 'ZEN' | 'MBANK' | 'XTB' | 'TRADING_212' | 'MANUAL';
 
 export type RawOrigin = 'API' | 'FILE' | 'MANUAL';
 
@@ -55,6 +55,7 @@ export interface Money {
 }
 
 export interface LedgerEvent {
+  relatedAsset?: string;
   id: string;
   source: SourceKind;
   accountId: string;

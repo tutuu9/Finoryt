@@ -1,12 +1,13 @@
 # Finoryt documentation
 
-Stage: **Research & Architecture** (started 2026-11-29). Goal of this stage: an implementation-ready specification. Application code starts in the *Core Foundation* stage.
+Stage: **Working application and personal finance expansion**. See [architecture and baseline audit](../ARCHITECTURE.md), [formats and demo](finance.md) and [current tasks](../TASKS.md). Research notes and draft API diagrams describe earlier plans where they differ from the implementation.
 
 ## Index
 
 | Area | Document |
 |---|---|
 | Scope & first end-to-end scenario | [scope.md](scope.md) |
+| Personal finance guide: files, matching, balances, scenarios, portfolio and returns | [finance.md](finance.md) |
 | Source × operation × format × period × API matrix | [sources-matrix.md](sources-matrix.md) |
 | Per-source integration notes | [integrations/](integrations/README.md) |
 | Polish tax rules (crypto) | [tax/poland-rules.md](tax/poland-rules.md) |

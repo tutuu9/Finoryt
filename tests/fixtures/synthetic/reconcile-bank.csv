@@ -1,0 +1,6 @@
+id,date,description,kind,amount,currency,fee
+bank-file,2026-04-04T11:00:00Z,Demo payment,EXPENSE,-47.50,PLN,0.10
+bank-api,2026-04-04T11:00:00Z,Demo second reference,EXPENSE,-47.5,PLN,0.1
+bank-wire,2026-04-07,Split payment,BANK_TRANSFER,-500,PLN,1
+sell-usd,2026-04-09T15:15:00Z,Demo exchange,EXCHANGE,-100,USD,0.05
+buy-pln,2026-04-09T15:15:00Z,Demo exchange,EXCHANGE,385,PLN,0

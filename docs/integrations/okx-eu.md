@@ -78,3 +78,13 @@ Rows with missing or non-string fields are reported in `issues`, never dropped. 
 - Funding bills type 326/327 ("Data migration out/in") are OKX-internal balance moves → skipped.
 - Deposit `state` 11 seen on a deposit that never reached the balance → skipped (not credited).
 - Each sync re-maps all stored raw records, so mapper fixes reach older history; rule-made review items are re-classified, user decisions are kept.
+
+## Public daily prices
+
+Used for the [portfolio value](../finance.md#prices) only, never for tax. Implemented in `packages/integrations/src/okx-eu/candles.ts`. No account, key or signature is involved. Checked 2026-12-24 in the official documentation (<https://my.okx.com/docs-v5/en/>, "GET / Candlesticks history") and against live public data.
+
+- `GET /api/v5/market/history-candles` on `eea.okx.com`, 20 requests per 2 s by IP. The client keeps 110 ms between requests.
+- `bar=1Dutc` gives days that start at 00:00 UTC. `after` returns records earlier than a timestamp, newest first, at most 300 per page. The last field is `1` for a completed day. Unfinished days are ignored.
+- An unknown pair returns HTTP 200 with code `51001`.
+- Pairs against EUR exist since late 2023 only (BTC-EUR since 2023-11-21), pairs such as BTC-USDT since before 2019. The update asks for EUR first and fills earlier days from USDC and USDT. Those need a price of the stablecoin on the same days.
+- The update covers the days from the first operation with a coin until yesterday, or until the coin was gone. It works for at most 20 seconds, because the web proxy ends a request after 30. The next update continues with the coins that are left.

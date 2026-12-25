@@ -1,0 +1,2 @@
+User ID,Order ID,Time,Trade Type,Symbol,Action,Amount,Trading Unit,Filled Price,PnL,Fee,Fee Unit,Position Change,Position Balance,Balance Change,Balance,Balance Unit
+demo,o-test,2026-03-30 10:00:00,Spot,BTC-EUR,Buy,0.002,BTC,50000,0,-0.1,EUR,,,0.002,0.002,BTC

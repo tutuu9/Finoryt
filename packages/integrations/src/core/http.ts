@@ -146,7 +146,7 @@ export class HttpClient {
 
       let response: Response;
       try {
-        const init: RequestInit = { method: prepared.method, headers: prepared.headers };
+        const init: RequestInit = { method: prepared.method, headers: prepared.headers, redirect: 'error' };
         if (prepared.method === 'POST') init.body = prepared.bodyText;
         response = await this.fetchImpl(url, init);
       } catch (error) {

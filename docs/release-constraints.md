@@ -9,4 +9,4 @@ Before tagging the first public MVP (`v0.1.0`):
 5. Security: threat-model mitigations for import, IDOR, credentials and CSV injection implemented and tested; secret scanning green; no real data in history (`git log` scan).
 6. Self-hosting docs: install, first access, HTTPS, backup/restore tested once on a clean 2 vCPU/2 GB VM with measured RAM.
 7. Demo data and screenshots are synthetic.
-8. No telemetry; no outbound calls except NBP and explicitly configured exchange APIs.
+8. No telemetry; no outbound calls except NBP, explicitly configured exchange, broker and Telegram APIs, and public OKX EU daily prices when the user asks for them ([ADR-0014](adr/0014-portfolio-value.md)).

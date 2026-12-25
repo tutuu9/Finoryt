@@ -6,7 +6,8 @@
 import { assertReadOnly, NotReadOnlyKeyError, OkxEuClient } from '@finoryt/integrations';
 import type { ApiCredentials } from './credential-cipher.js';
 
-export type SourceKind = 'OKX_EU' | 'BYBIT_EU' | 'MEXC' | 'REVOLUT' | 'ZEN' | 'MANUAL';
+import type { SourceKind } from '@finoryt/ledger';
+export type { SourceKind };
 
 export type VerificationResult =
   | { status: 'verified'; permission: string }
@@ -32,7 +33,7 @@ export class ExchangeCredentialVerifier implements CredentialVerifier {
         return { status: 'rejected', code: 'INVALID_CREDENTIALS', detail: 'OKX did not accept the key.' };
       }
     }
-    if (source === 'BYBIT_EU' || source === 'MEXC') {
+    if (source === 'BYBIT_EU' || source === 'MEXC' || source === 'TRADING_212') {
       return { status: 'unverifiable', permission: null, note: 'This exchange does not expose key permissions. Make sure the key is read-only.' };
     }
     return { status: 'rejected', code: 'INVALID_CREDENTIALS', detail: `${source} does not use API credentials.` };

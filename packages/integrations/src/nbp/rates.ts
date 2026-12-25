@@ -5,7 +5,7 @@
  * No holiday calendar is needed: NBP does not publish tables on weekends and holidays, so the
  * latest table strictly before the event date is the last business day.
  */
-import { HttpClient, HttpError, type FetchLike, type Sleep } from '../core/http.js';
+import { HttpClient, HttpError, type FetchLike, type RetryPolicy, type Sleep } from '../core/http.js';
 import { DAY_MS } from '../core/time.js';
 
 export const NBP_BASE_URL = 'https://api.nbp.pl';
@@ -106,6 +106,8 @@ export interface NbpRateServiceOptions {
   sleep?: Sleep;
   /** Today's date (YYYY-MM-DD) — ranges never go beyond it. */
   today?: () => string;
+  /** Fewer attempts for requests a user waits for. */
+  retry?: Partial<RetryPolicy>;
 }
 
 export type RateLookup = { status: 'found'; rate: NbpRate } | { status: 'missing'; reason: string };
@@ -123,6 +125,7 @@ export class NbpRateService {
       allowedHosts: NBP_ALLOWED_HOSTS,
       ...(options.fetch && { fetch: options.fetch }),
       ...(options.sleep && { sleep: options.sleep }),
+      ...(options.retry && { retry: options.retry }),
     });
   }
 

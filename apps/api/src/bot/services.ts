@@ -1,6 +1,7 @@
 /**
  * What the bot can read and do, built on the existing application services (no new business logic).
  */
+import { duplicateIds } from '../finance/duplicates.js';
 import { HttpException } from '@nestjs/common';
 import type { PrismaClient } from '@finoryt/database';
 import type { FetchLike } from '@finoryt/integrations';
@@ -89,9 +90,9 @@ export class PrismaBotServices implements BotServices {
     }
   }
 
-  reviewCount(userId: string, year: number): Promise<number> {
+  async reviewCount(userId: string, year: number): Promise<number> {
     return this.prisma.classification.count({
-      where: { supersededAt: null, reviewStatus: 'NEEDS_REVIEW', event: { userId, status: 'ACTIVE', localDate: { gte: new Date(`${year}-01-01T00:00:00Z`), lte: new Date(`${year}-12-31T00:00:00Z`) } } },
+      where: { supersededAt: null, reviewStatus: 'NEEDS_REVIEW', event: { userId, id:{notIn:await duplicateIds(this.prisma,userId)}, status: 'ACTIVE', localDate: { gte: new Date(`${year}-01-01T00:00:00Z`), lte: new Date(`${year}-12-31T00:00:00Z`) } } },
     });
   }
 
@@ -105,7 +106,7 @@ export class PrismaBotServices implements BotServices {
       id: a.id,
       label: a.label,
       source: a.source,
-      hasCredential: !!a.credential && !a.credential.revokedAt,
+      hasCredential: a.source !== 'TRADING_212' && !!a.credential && !a.credential.revokedAt,
       lastRun: a.syncRuns[0] ? { status: a.syncRuns[0].status, finishedAt: a.syncRuns[0].finishedAt?.toISOString() ?? null, errorCode: a.syncRuns[0].errorCode } : null,
     }));
   }

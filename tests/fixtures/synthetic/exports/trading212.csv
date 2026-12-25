@@ -1,0 +1,3 @@
+Action,Time,ISIN,Ticker,Name,No. of shares,Price / share,Currency (Price / share),Exchange rate,Result,Currency (Result),Total,Currency (Total),Notes,ID,Currency conversion fee,Currency (Currency conversion fee)
+Market buy,2026-03-10 11:00:00,XX0000000000,EXM,Example,1.25,10,USD,1,,,12.60,USD,,synth-1,0.10,USD
+Market sell,2026-03-11 13:00:00,XX0000000000,EXM,Example,1,11,USD,1,1,USD,10.99,USD,,synth-2,0.01,USD

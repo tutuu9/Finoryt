@@ -10,6 +10,7 @@ import { api, ApiError, post, type Completeness as CompletenessView, type Snapsh
 
 export function Summary({ year }: { year: number }) {
   const t = useTranslations('summary');
+  const finance=useTranslations('finance');
   const locale = useLocale();
   const [snapshot, setSnapshot] = useState<Snapshot | null | undefined>(undefined);
   const [review, setReview] = useState(0);
@@ -53,6 +54,7 @@ export function Summary({ year }: { year: number }) {
   const r = snapshot?.result;
   return (
     <section className="space-y-4 wrap-anywhere">
+      <Link className="inline-block py-2 font-medium text-[var(--accent)]" href="/finance">{finance('title')} →</Link>
       <h1 className="text-xl font-semibold">{t('title', { year })}</h1>
       {snapshot === undefined ? null : !snapshot || !r ? (
         <p className="text-[var(--muted)]">{t('none')}</p>
