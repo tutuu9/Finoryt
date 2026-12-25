@@ -14,5 +14,10 @@ export function validate<T>(schema: z.ZodType<T>, input: unknown) {
   if (!result.success) throw new BadRequestException({ code: 'INVALID_INPUT' });
   return result.data;
 }
+/** The same month, rebuilt from numbers: no text of the request gets into a file or a log. */
+export function plainMonth(valid: string) {
+  const [year, number] = valid.split('-').map((part) => Number.parseInt(part, 10)) as [number, number];
+  return asDay(new Date(Date.UTC(year, number - 1, 1))).slice(0, 7);
+}
 export const asDate = (day: string) => new Date(day + 'T00:00:00Z');
 export const asDay = (date: Date) => date.toISOString().slice(0, 10);

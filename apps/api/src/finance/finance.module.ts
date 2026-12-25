@@ -27,7 +27,7 @@ import { PRISMA } from '../database.module.js';
 import { BalancesController } from './balances.controller.js';
 import { readCheckpoints } from './checkpoints.js';
 import { readHistory } from './history.js';
-import { month, validate } from './input.js';
+import { month, plainMonth, validate } from './input.js';
 import { MARKET_FETCH, PortfolioController } from './portfolio.controller.js';
 import { readScenarios, scenarioInput, ScenariosController } from './scenarios.controller.js';
 import { amount, fiat, positive } from './statement.js';
@@ -88,9 +88,8 @@ export class FinanceController {
     @Param('month') requested: string,
     @Res() res: Response,
   ): Promise<void> {
-    // Only the validated month goes into the file and the audit log.
     const input = validate(reportInput, { month: requested });
-    const { month } = input;
+    const month = plainMonth(input.month);
     const report = await this.projection(user.id, input);
     const csv = toCsv(
       [

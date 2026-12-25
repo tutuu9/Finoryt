@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { it, expect, describe } from 'vitest';
 import { monthly, answer, type SourceKind, type Activity } from '@finoryt/ledger';
 import { fills, positions } from '../src/accounts/positions.js';
+import { month, plainMonth } from '../src/finance/input.js';
 import { normalize } from '../src/finance/statement.js';
 import { table } from '../src/finance/table.js';
 
@@ -22,6 +23,9 @@ async function activity(source: SourceKind, file: string): Promise<Activity[]> {
     })),
   );
 }
+it.each(['1900-01', '2026-02', '2026-12', '2099-12'])('rebuilds the month %s unchanged', (text) => {
+  expect(plainMonth(month.parse(text))).toBe(text);
+});
 describe('statements', () => {
   it.each([
     ['BYBIT_EU', 'bybit.csv'],
