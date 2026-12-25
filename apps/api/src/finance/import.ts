@@ -173,8 +173,9 @@ export async function storeEntries(
           // Amounts stay out of the stored statistics.
           balances: balances.map(({ asset, status, row }) => ({ asset, status, row })),
         };
+        // Detects a changed preview; not a secret. The account was checked above and has one owner.
         const token = createHash('sha256')
-          .update(canonicalJson({ userId, accountId, stats, keys: fresh.map((e) => e.idempotencyKey) }))
+          .update(canonicalJson({ accountId, stats, keys: fresh.map((e) => e.idempotencyKey) }))
           .digest('hex');
         if (!api && !confirmation)
           return {

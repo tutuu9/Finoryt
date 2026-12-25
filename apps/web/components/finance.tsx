@@ -438,7 +438,7 @@ export function Finance({ today }: { today: string }) {
           <Summary report={r} />
           <a
             className="mt-4 inline-block py-2 font-medium text-[var(--accent)]"
-            href={base + '/report/' + month + '/csv'}
+            href={base + '/report/' + encodeURIComponent(month) + '/csv'}
             download={'finoryt-' + month + '.csv'}
           >
             {t('report')} · CSV ↓

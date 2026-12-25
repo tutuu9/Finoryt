@@ -269,6 +269,14 @@ describe.skipIf(!dockerAvailable)('finance upgrade and isolation', { timeout: 18
       expect((await send('/report', { month, question: 'expenses' }, other)).body.rows).toEqual([]);
       const download = await h.agent.get(prefix + '/report/' + month + '/csv').expect(200);
       expect(download.text).toContain('expenses,2026-03,,,,,,,PLN,2011');
+      expect(download.headers).toMatchObject({
+        'content-type': 'text/csv; charset=utf-8',
+        'content-disposition': 'attachment; filename="monthly.csv"',
+        'cache-control': 'private, no-store',
+      });
+      const script = encodeURIComponent('<script>alert(1)</script>');
+      const refused = await h.agent.get(prefix + '/report/' + script + '/csv').expect(400);
+      expect(refused.text).not.toContain('<script>');
       expect((await other.get(prefix + '/report/' + month + '/csv').expect(200)).text).not.toContain('2011');
       const label = (agent: typeof other) =>
         agent

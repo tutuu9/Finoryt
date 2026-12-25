@@ -7,7 +7,6 @@ import {
   ForbiddenException,
   HttpCode,
   Get,
-  Header,
   Inject,
   Module,
   NotFoundException,
@@ -15,8 +14,10 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Res,
 } from '@nestjs/common';
 import { verifyPassword } from 'better-auth/crypto';
+import type { Response } from 'express';
 import { z } from 'zod';
 import type { PrismaClient } from '@finoryt/database';
 import { answer, CATEGORIES, monthly, reconcile, reconcileTransfers } from '@finoryt/ledger';
@@ -82,11 +83,15 @@ export class FinanceController {
   }
 
   @Get('report/:month/csv')
-  @Header('Cache-Control', 'private, no-store')
-  @Header('Content-Type', 'text/csv; charset=utf-8')
-  @Header('Content-Disposition', 'attachment; filename="monthly.csv"')
-  async download(@CurrentUser() user: SessionUser, @Param('month') month: string) {
-    const report = await this.projection(user.id, validate(reportInput, { month }));
+  async download(
+    @CurrentUser() user: SessionUser,
+    @Param('month') requested: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    // Only the validated month goes into the file and the audit log.
+    const input = validate(reportInput, { month: requested });
+    const { month } = input;
+    const report = await this.projection(user.id, input);
     const csv = toCsv(
       [
         'section',
@@ -145,7 +150,10 @@ export class FinanceController {
         action: 'report.exported.csv',
       },
     });
-    return csv;
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="monthly.csv"');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(csv);
   }
 
   private async projection(userId: string, { month, scenario }: z.infer<typeof reportInput>) {
