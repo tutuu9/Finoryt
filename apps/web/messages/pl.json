@@ -1,16 +1,27 @@
 {
   "app": {
-    "title": "Finoryt — PIT-38",
+    "title": "Finoryt",
     "loading": "Ładowanie…",
     "language": "Język",
-    "locales": { "pl": "Polski", "en": "English" },
+    "locales": {
+      "pl": "Polski",
+      "en": "English"
+    },
     "theme": {
       "label": "Motyw",
       "system": "Systemowy",
       "light": "Jasny",
       "dark": "Ciemny"
     },
-    "signOut": "Wyloguj"
+    "signOut": "Wyloguj",
+    "description": "Finanse osobiste i zeznanie PIT-38 dla walut wirtualnych",
+    "settings": "Ustawienia",
+    "skip": "Przejdź do treści",
+    "taxYear": "Rok podatkowy",
+    "loadError": "Nie udało się wczytać danych.",
+    "retry": "Spróbuj ponownie",
+    "notFound": "Nie ma takiej strony",
+    "home": "Przejdź do PIT-38"
   },
   "login": {
     "title": "Logowanie",
@@ -18,6 +29,7 @@
     "password": "Hasło",
     "submit": "Zaloguj",
     "failed": "Nie udało się zalogować.",
+    "tooMany": "Zbyt wiele prób. Odczekaj minutę i spróbuj ponownie.",
     "telegramFailed": "To konto Telegram nie jest połączone z Finoryt."
   },
   "setup": {
@@ -74,14 +86,16 @@
     "review": "Operacje do sprawdzenia: {count}",
     "openReview": "Sprawdź",
     "calculated": "Wyliczono {date}",
-    "accounts": "Konta i import →",
-    "operations": "Operacje →",
     "export": "Eksport CSV",
     "exportSummary": "podsumowanie",
     "exportDetail": "szczegóły",
     "carryDiscrepancy": "Kwoty kosztów z lat ubiegłych się różnią (Finoryt vs. złożone zeznanie). Sprawdź, którą faktycznie wykazano.",
-    "dataMissing": "Brakuje części danych z giełd, więc kwoty mogą być niepełne. Zobacz „Dane z giełd” poniżej.",
-    "completenessUnknown": "Nie udało się sprawdzić, czy dane z giełd są kompletne."
+    "dataMissing": "Brakuje części danych z giełd, więc kwoty mogą być niepełne. Zobacz „Dane z giełd”.",
+    "completenessUnknown": "Nie udało się sprawdzić, czy dane z giełd są kompletne.",
+    "due": "Podatek do zapłaty",
+    "start": "Dodaj konto lub wczytaj wyciąg, sprawdź operacje, a potem przelicz.",
+    "addData": "Dodaj dane",
+    "calculateFailed": "Nie udało się dokończyć wyliczenia. Spróbuj ponownie."
   },
   "review": {
     "title": "Do sprawdzenia",
@@ -94,21 +108,9 @@
     "save": "Zapisz",
     "saved": "Zapisano kwalifikację. Przelicz raport, aby zobaczyć zmianę.",
     "failed": "Nie udało się zapisać. Sprawdź kwoty i wpisz uzasadnienie o długości co najmniej trzech znaków.",
-    "back": "Wstecz",
     "details": "Szczegóły",
     "change": "Zmień kwalifikację",
     "choose": "Wybierz kwalifikację",
-    "kinds": {
-      "VC_BUY": "Zakup waluty wirtualnej",
-      "VC_SELL": "Sprzedaż waluty wirtualnej",
-      "VC_TO_VC": "Wymiana walut wirtualnych",
-      "VC_PAYMENT": "Płatność walutą wirtualną",
-      "OWN_TRANSFER": "Przelew między własnymi kontami",
-      "FIAT_MOVEMENT": "Wpłata lub wypłata waluty tradycyjnej",
-      "FIAT_EXCHANGE": "Wymiana walut tradycyjnych",
-      "DERIVATIVE": "Instrument pochodny",
-      "MANUAL_ADJUSTMENT": "Korekta ręczna"
-    },
     "addLine": "Dodaj kwotę",
     "removeLine": "Usuń kwotę nr {number}"
   },
@@ -117,7 +119,6 @@
     "report": "Raport miesięczny",
     "activity": "Operacje",
     "plans": "Plany",
-    "accounts": "Konta i import",
     "income": "Przychody",
     "expenses": "Wydatki",
     "fees": "Opłaty",
@@ -228,7 +229,9 @@
       "ACCOUNT_NOT_FOUND": "To konto już nie istnieje. Odśwież stronę.",
       "SCENARIO_LIMIT": "Możesz zapisać do 20 scenariuszy. Najpierw usuń jeden z nich.",
       "SCENARIO_NAME_TAKEN": "Scenariusz o tej nazwie już istnieje."
-    }
+    },
+    "month": "Miesiąc",
+    "uncategorized": "Bez kategorii"
   },
   "balances": {
     "title": "Kontrola sald",
@@ -385,7 +388,14 @@
     "records": "Zapisane rekordy · {count}",
     "noDates": "Brak informacji o datach",
     "coverageFailed": "Nie udało się pobrać zakresu. Zamknij i otwórz tę sekcję, aby spróbować ponownie.",
-    "loading": "Ładowanie…"
+    "loading": "Ładowanie…",
+    "addTitle": "Dodaj konto",
+    "source": "Źródło",
+    "exchanges": "Giełdy kryptowalut",
+    "others": "Banki, portfele i brokerzy",
+    "empty": "Nie masz jeszcze kont. Wybierz źródło historii, a potem podłącz klucz tylko do odczytu albo wczytaj plik.",
+    "history": "Ostatnie synchronizacje i importy",
+    "added": "nowe rekordy: {count}"
   },
   "calendar": {
     "title": "Terminy",
@@ -414,7 +424,9 @@
     "account": "Konto",
     "allAccounts": "Wszystkie konta",
     "loadError": "Nie udało się wczytać operacji.",
-    "retry": "Spróbuj ponownie"
+    "fee": "prowizja",
+    "empty": "Brak operacji pasujących do filtrów.",
+    "pages": "Strony"
   },
   "detail": {
     "back": "Operacje",
@@ -463,7 +475,8 @@
     "reason": "Uzasadnienie (źródło, dokument)",
     "note": "Notatka (opcjonalnie)",
     "save": "Zapisz",
-    "failed": "Nie udało się zapisać"
+    "failed": "Nie udało się zapisać",
+    "asset": "Aktywo"
   },
   "carry": {
     "title": "Nadwyżka kosztów z {year}",
@@ -515,6 +528,98 @@
       "SYNC_OUTDATED": "Jeszcze niezsynchronizowane: {range}. Zsynchronizuj ponownie.",
       "TRADES_NOT_COVERED": "API giełdy nie zwraca już transakcji z okresu: {ranges}. Jeśli wtedy handlowano, dodaj te operacje ręcznie.",
       "RECORDS_NOT_MAPPED": "Wpisy z giełdy, których nie udało się odczytać: {count}. Sprawdź je na giełdzie i dodaj brakujące operacje ręcznie."
+    }
+  },
+  "nav": {
+    "label": "Nawigacja główna",
+    "tax": "PIT-38",
+    "finance": "Finanse",
+    "operations": "Operacje",
+    "accounts": "Konta"
+  },
+  "codes": {
+    "source": {
+      "OKX_EU": "OKX",
+      "BYBIT_EU": "Bybit",
+      "MEXC": "MEXC",
+      "REVOLUT": "Revolut",
+      "ZEN": "ZEN",
+      "MBANK": "mBank",
+      "XTB": "XTB",
+      "TRADING_212": "Trading 212",
+      "MANUAL": "Wpisane ręcznie"
+    },
+    "type": {
+      "TRADE": "Transakcja",
+      "TRANSFER_IN": "Przelew przychodzący",
+      "TRANSFER_OUT": "Przelew wychodzący",
+      "FIAT_DEPOSIT": "Wpłata",
+      "FIAT_WITHDRAWAL": "Wypłata",
+      "CRYPTO_PAYMENT": "Płatność kryptowalutą",
+      "REWARD": "Nagroda",
+      "FEE": "Opłata",
+      "ADJUSTMENT": "Korekta",
+      "UNKNOWN": "Nierozpoznana",
+      "INCOME": "Przychód",
+      "EXPENSE": "Wydatek",
+      "TRANSFER": "Przelew",
+      "BANK_TRANSFER": "Przelew bankowy",
+      "EXCHANGE": "Wymiana walut",
+      "FX": "Wymiana walut",
+      "BUY": "Zakup",
+      "SELL": "Sprzedaż",
+      "SPLIT": "Podział akcji",
+      "REVERSE_SPLIT": "Scalenie akcji",
+      "RENAME": "Zmiana symbolu",
+      "MERGER": "Połączenie spółek",
+      "SPINOFF": "Wydzielenie spółki"
+    },
+    "kind": {
+      "VC_BUY": "Zakup waluty wirtualnej",
+      "VC_SELL": "Sprzedaż waluty wirtualnej",
+      "VC_TO_VC": "Wymiana walut wirtualnych",
+      "VC_PAYMENT": "Płatność walutą wirtualną",
+      "OWN_TRANSFER": "Przelew między własnymi kontami",
+      "FIAT_MOVEMENT": "Wpłata lub wypłata waluty tradycyjnej",
+      "FIAT_EXCHANGE": "Wymiana walut tradycyjnych",
+      "DERIVATIVE": "Instrument pochodny",
+      "MANUAL_ADJUSTMENT": "Korekta ręczna",
+      "NEEDS_REVIEW": "Bez kwalifikacji"
+    },
+    "amount": {
+      "VC_DISPOSAL_REVENUE": "Przychód ze zbycia",
+      "VC_ACQUISITION_COST": "Koszt nabycia",
+      "VC_DISPOSAL_COST": "Koszt zbycia"
+    },
+    "status": {
+      "AUTO": "automatycznie",
+      "NEEDS_REVIEW": "do sprawdzenia",
+      "MANUAL": "ręcznie"
+    },
+    "run": {
+      "QUEUED": "Oczekuje",
+      "RUNNING": "W toku",
+      "SUCCEEDED": "Zakończona",
+      "PARTIAL": "Niepełna",
+      "FAILED": "Nieudana"
+    },
+    "error": {
+      "NETWORK": "brak połączenia z serwerem",
+      "KEY_REJECTED": "giełda nie przyjmuje klucza API",
+      "KEY_NOT_READ_ONLY": "klucz API nie jest tylko do odczytu",
+      "NOT_READ_ONLY": "klucz API nie jest tylko do odczytu",
+      "INVALID_CREDENTIALS": "giełda nie przyjmuje tych kluczy",
+      "CREDENTIAL_NOT_FOUND": "brak zapisanego klucza API",
+      "EXCHANGE_ERROR": "giełda zwróciła błąd",
+      "STALE": "synchronizacja nie zakończyła się na czas",
+      "ENQUEUE_FAILED": "kolejka zadań jest niedostępna",
+      "SYNC_ALREADY_RUNNING": "synchronizacja już trwa",
+      "SYNC_ACTIVE": "poczekaj na koniec trwającej synchronizacji",
+      "ACCOUNT_NOT_FOUND": "to konto już nie istnieje",
+      "VALIDATION_FAILED": "sprawdź wpisane wartości",
+      "INVALID_CLASSIFICATION": "sprawdź kwalifikację i kwoty",
+      "PREVIEW_CHANGED": "dane zmieniły się po podglądzie, więc wyświetl podgląd pliku ponownie",
+      "INTERNAL_ERROR": "nieoczekiwany błąd serwera"
     }
   }
 }

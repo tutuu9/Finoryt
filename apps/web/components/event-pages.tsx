@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { api, type EventSummary } from '@/lib/api';
+import { LoadError, secondary } from './ui';
 
 const pageSize = 50;
 type Page = { items: EventSummary[]; total: number };
@@ -49,16 +50,15 @@ export function EventNavigation({
 }) {
   const t = useTranslations('operations');
   if (pages <= 1) return null;
-  const button = 'min-h-11 text-[var(--accent)] disabled:opacity-40';
   return (
-    <nav className="flex items-center justify-between text-sm">
-      <button className={button} disabled={page <= 1} onClick={() => setPage(page - 1)}>
+    <nav aria-label={t('pages')} className="flex items-center justify-between text-sm tabular-nums">
+      <button className={secondary} disabled={page <= 1} onClick={() => setPage(page - 1)}>
         ← {t('prev')}
       </button>
       <span>
         {page} / {pages}
       </span>
-      <button className={button} disabled={page >= pages} onClick={() => setPage(page + 1)}>
+      <button className={secondary} disabled={page >= pages} onClick={() => setPage(page + 1)}>
         {t('next')} →
       </button>
     </nav>
@@ -67,12 +67,5 @@ export function EventNavigation({
 
 export function EventLoadError({ retry }: { retry(): void }) {
   const t = useTranslations('operations');
-  return (
-    <p role="alert">
-      {t('loadError')}{' '}
-      <button onClick={retry} className="min-h-11 text-[var(--accent)] underline">
-        {t('retry')}
-      </button>
-    </p>
-  );
+  return <LoadError message={t('loadError')} retry={retry} />;
 }

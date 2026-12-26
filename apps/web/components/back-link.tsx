@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
-/** Also works when a bot button opens a nested screen with no browser history. */
-export function BackLink({ href, children }: { href: string; children: string }) {
+/** Telegram's own back button. Also works when a bot button opens a screen with no browser history. */
+export function useTelegramBack(href: string) {
   const router = useRouter();
   useEffect(() => {
     const app = window.Telegram?.WebApp;
@@ -18,8 +18,12 @@ export function BackLink({ href, children }: { href: string; children: string })
       button.hide();
     };
   }, [href, router]);
+}
+
+export function BackLink({ href, children }: { href: string; children: string }) {
+  useTelegramBack(href);
   return (
-    <Link href={href} className="inline-flex min-h-11 items-center text-sm text-[var(--accent)]">
+    <Link href={href} className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline">
       ← {children}
     </Link>
   );

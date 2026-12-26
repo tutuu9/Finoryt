@@ -39,7 +39,7 @@ test('explains a paused automatic sync and lets the user turn it off', async ({ 
   const checkbox = card.getByRole('checkbox', { name: language === 'pl' ? 'Automatyczna synchronizacja: codziennie' : 'Automatic sync: every day', exact: true });
   await expect(checkbox).toBeChecked();
   await expect(card.getByText(messages.accounts.autoSyncPaused, { exact: true })).toBeVisible();
-  await expect(card.getByText(`${messages.accounts.scheduled} · FAILED · KEY_REJECTED`, { exact: false })).toBeVisible();
+  await expect(card.getByText(`${messages.accounts.scheduled} · ${messages.codes.run.FAILED} · ${messages.codes.error.KEY_REJECTED}`, { exact: false })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
   await checkbox.click();

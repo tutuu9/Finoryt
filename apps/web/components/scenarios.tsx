@@ -104,7 +104,7 @@ export function Scenarios({
   }
   return (
     <>
-      <h2 className={heading}>{t('forecast')}</h2>
+      <h2 className={heading + ' !mt-0'}>{t('forecast')}</h2>
       <p className={note}>{t('assumption')}</p>
       <form
         key={round}
@@ -172,7 +172,7 @@ export function Scenarios({
             const last = x.forecast.at(-1)!;
             const money = (value: string, signed = false) => formatAmount(value, x.currency, locale, signed);
             return (
-              <article key={x.id} className="border-b border-[var(--muted)]/30 py-3">
+              <article key={x.id} className="border-b border-line py-3 first:pt-0 last:border-b-0">
                 <div className="flex flex-wrap items-center justify-between gap-x-3">
                   <strong>{x.name}</strong>
                   <span>

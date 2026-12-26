@@ -8,6 +8,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Sent when the API no longer accepts the session, so that the app can ask to sign in again. */
+export const SESSION_ENDED = 'finoryt:session-ended';
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, {
     ...init,
@@ -16,6 +19,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   const text = await res.text();
   const body = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  if (res.status === 401 && path !== '/api/v1/me' && !path.startsWith('/api/auth/')) window.dispatchEvent(new Event(SESSION_ENDED));
   if (!res.ok) throw new ApiError(res.status, typeof body.code === 'string' ? body.code : `HTTP_${res.status}`);
   return body as T;
 }

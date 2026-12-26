@@ -67,8 +67,8 @@ export function ValueChart({ points, currency }: { points: ChartPoint[]; currenc
   const text = `${formatDay(point.date, locale)}: ${money(point.value)}, ${t('invested')} ${money(point.invested)}`;
 
   return (
-    <figure className="rounded-xl bg-[var(--card)] px-3 py-3">
-      <figcaption className="mb-1 flex flex-wrap gap-x-4 text-xs text-[var(--muted)]">
+    <figure className="py-2">
+      <figcaption className="mb-1 flex flex-wrap gap-x-4 text-xs text-muted">
         <span>
           <Key color="var(--accent)" />
           {t('valueLine')}
@@ -80,7 +80,7 @@ export function ValueChart({ points, currency }: { points: ChartPoint[]; currenc
       </figcaption>
       <div
         ref={box}
-        className="relative touch-pan-y rounded outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+        className="relative touch-pan-y rounded outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent"
         role="slider"
         tabIndex={0}
         aria-label={t('chart')}
@@ -181,21 +181,21 @@ export function ValueChart({ points, currency }: { points: ChartPoint[]; currenc
         </svg>
         {shown !== undefined && (
           <div
-            className="pointer-events-none absolute top-1 z-10 rounded-md border border-[var(--muted)]/30 bg-[var(--bg)] px-3 py-2 text-xs whitespace-nowrap shadow-sm"
+            className="pointer-events-none absolute top-1 z-10 rounded-md border border-line bg-bg px-3 py-2 text-xs whitespace-nowrap shadow-sm"
             style={
               positions[shown]! > width / 2
                 ? { right: width - positions[shown]! + 10 }
                 : { left: positions[shown]! + 10 }
             }
           >
-            <p className="mb-1 text-[var(--muted)]">{formatDay(point.date, locale)}</p>
+            <p className="mb-1 text-muted">{formatDay(point.date, locale)}</p>
             <p>
               <Key color="var(--accent)" />
-              <b>{money(point.value)}</b> <span className="text-[var(--muted)]">{t('valueLine')}</span>
+              <b>{money(point.value)}</b> <span className="text-muted">{t('valueLine')}</span>
             </p>
             <p>
               <Key color="var(--muted)" />
-              <b>{money(point.invested)}</b> <span className="text-[var(--muted)]">{t('invested')}</span>
+              <b>{money(point.invested)}</b> <span className="text-muted">{t('invested')}</span>
             </p>
           </div>
         )}
@@ -205,7 +205,7 @@ export function ValueChart({ points, currency }: { points: ChartPoint[]; currenc
         <p className={note}>{t('tableHint')}</p>
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs wrap-normal">
-            <thead className="text-[var(--muted)]">
+            <thead className="text-muted">
               <tr>
                 <th className="py-1 text-left font-normal">{t('date')}</th>
                 <th className="py-1 pl-3 font-normal">{t('valueLine')}</th>
@@ -215,7 +215,7 @@ export function ValueChart({ points, currency }: { points: ChartPoint[]; currenc
             </thead>
             <tbody>
               {[...points].reverse().map((p) => (
-                <tr key={p.date} className="border-t border-[var(--muted)]/20">
+                <tr key={p.date} className="border-t border-line">
                   <td className="py-1.5 text-left whitespace-nowrap">{formatDay(p.date, locale)}</td>
                   <td className="py-1.5 pl-3 whitespace-nowrap">{money(p.value)}</td>
                   <td className="py-1.5 pl-3 whitespace-nowrap">{money(p.invested)}</td>

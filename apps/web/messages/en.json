@@ -1,16 +1,27 @@
 {
   "app": {
-    "title": "Finoryt — PIT-38",
+    "title": "Finoryt",
     "loading": "Loading…",
     "language": "Language",
-    "locales": { "pl": "Polski", "en": "English" },
+    "locales": {
+      "pl": "Polski",
+      "en": "English"
+    },
     "theme": {
       "label": "Theme",
       "system": "System",
       "light": "Light",
       "dark": "Dark"
     },
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "description": "Personal finances and the PIT-38 return for virtual currencies",
+    "settings": "Settings",
+    "skip": "Skip to content",
+    "taxYear": "Tax year",
+    "loadError": "Could not load the data.",
+    "retry": "Try again",
+    "notFound": "This page does not exist",
+    "home": "Go to PIT-38"
   },
   "login": {
     "title": "Sign in",
@@ -18,6 +29,7 @@
     "password": "Password",
     "submit": "Sign in",
     "failed": "Sign-in failed.",
+    "tooMany": "Too many attempts. Wait a minute and try again.",
     "telegramFailed": "This Telegram account is not linked to Finoryt."
   },
   "setup": {
@@ -74,14 +86,16 @@
     "review": "Operations to review: {count}",
     "openReview": "Review",
     "calculated": "Calculated {date}",
-    "accounts": "Accounts & imports →",
-    "operations": "Operations →",
     "export": "CSV export",
     "exportSummary": "summary",
     "exportDetail": "detail",
     "carryDiscrepancy": "The carry-forward amounts from the previous year differ (Finoryt vs. filed return). Check which one you actually filed.",
-    "dataMissing": "Some exchange data is missing, so the amounts may be incomplete. See “Exchange data” below.",
-    "completenessUnknown": "Could not check whether the exchange data is complete."
+    "dataMissing": "Some exchange data is missing, so the amounts may be incomplete. See “Exchange data”.",
+    "completenessUnknown": "Could not check whether the exchange data is complete.",
+    "due": "Tax due",
+    "start": "Add an account or import a statement, check the operations, then calculate.",
+    "addData": "Add data",
+    "calculateFailed": "The calculation did not finish. Try again."
   },
   "review": {
     "title": "To review",
@@ -94,21 +108,9 @@
     "save": "Save",
     "saved": "Classification saved. Recalculate the report to see the change.",
     "failed": "Could not save. Check the amounts and enter a reason of at least three characters.",
-    "back": "Back",
     "details": "Details",
     "change": "Change classification",
     "choose": "Choose a classification",
-    "kinds": {
-      "VC_BUY": "Purchase of virtual currency",
-      "VC_SELL": "Sale of virtual currency",
-      "VC_TO_VC": "Crypto-to-crypto exchange",
-      "VC_PAYMENT": "Payment with virtual currency",
-      "OWN_TRANSFER": "Transfer between own accounts",
-      "FIAT_MOVEMENT": "Fiat deposit or withdrawal",
-      "FIAT_EXCHANGE": "Fiat currency exchange",
-      "DERIVATIVE": "Derivative",
-      "MANUAL_ADJUSTMENT": "Manual adjustment"
-    },
     "addLine": "Add amount",
     "removeLine": "Remove amount {number}"
   },
@@ -117,7 +119,6 @@
     "report": "Monthly report",
     "activity": "Activity",
     "plans": "Plans",
-    "accounts": "Accounts & imports",
     "income": "Income",
     "expenses": "Expenses",
     "fees": "Fees",
@@ -228,7 +229,9 @@
       "ACCOUNT_NOT_FOUND": "This account no longer exists. Reload the page.",
       "SCENARIO_LIMIT": "You can save up to 20 scenarios. Remove one first.",
       "SCENARIO_NAME_TAKEN": "A scenario with this name already exists."
-    }
+    },
+    "month": "Month",
+    "uncategorized": "No category"
   },
   "balances": {
     "title": "Stated balances",
@@ -385,7 +388,14 @@
     "records": "Records stored · {count}",
     "noDates": "Dates unavailable",
     "coverageFailed": "Could not load coverage. Close and reopen this section to retry.",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "addTitle": "Add an account",
+    "source": "Source",
+    "exchanges": "Crypto exchanges",
+    "others": "Banks, wallets and brokers",
+    "empty": "No accounts yet. Choose where your history comes from, then connect a read-only key or import a file.",
+    "history": "Recent syncs and imports",
+    "added": "new records: {count}"
   },
   "calendar": {
     "title": "Deadlines",
@@ -414,7 +424,9 @@
     "account": "Account",
     "allAccounts": "All accounts",
     "loadError": "Could not load operations.",
-    "retry": "Try again"
+    "fee": "fee",
+    "empty": "No operations match these filters.",
+    "pages": "Pages"
   },
   "detail": {
     "back": "Operations",
@@ -463,7 +475,8 @@
     "reason": "Justification (source, document)",
     "note": "Note (optional)",
     "save": "Save",
-    "failed": "Could not save"
+    "failed": "Could not save",
+    "asset": "Asset"
   },
   "carry": {
     "title": "Excess costs carried from {year}",
@@ -515,6 +528,98 @@
       "SYNC_OUTDATED": "Not synced yet: {range}. Sync again.",
       "TRADES_NOT_COVERED": "The exchange API no longer returns trades from: {ranges}. If you traded then, add those operations manually.",
       "RECORDS_NOT_MAPPED": "Exchange records that could not be read: {count}. Check them on the exchange and add the missing operations manually."
+    }
+  },
+  "nav": {
+    "label": "Main navigation",
+    "tax": "PIT-38",
+    "finance": "Finances",
+    "operations": "Operations",
+    "accounts": "Accounts"
+  },
+  "codes": {
+    "source": {
+      "OKX_EU": "OKX",
+      "BYBIT_EU": "Bybit",
+      "MEXC": "MEXC",
+      "REVOLUT": "Revolut",
+      "ZEN": "ZEN",
+      "MBANK": "mBank",
+      "XTB": "XTB",
+      "TRADING_212": "Trading 212",
+      "MANUAL": "Entered by hand"
+    },
+    "type": {
+      "TRADE": "Trade",
+      "TRANSFER_IN": "Incoming transfer",
+      "TRANSFER_OUT": "Outgoing transfer",
+      "FIAT_DEPOSIT": "Deposit",
+      "FIAT_WITHDRAWAL": "Withdrawal",
+      "CRYPTO_PAYMENT": "Crypto payment",
+      "REWARD": "Reward",
+      "FEE": "Fee",
+      "ADJUSTMENT": "Adjustment",
+      "UNKNOWN": "Unrecognized",
+      "INCOME": "Income",
+      "EXPENSE": "Expense",
+      "TRANSFER": "Transfer",
+      "BANK_TRANSFER": "Bank transfer",
+      "EXCHANGE": "Currency exchange",
+      "FX": "Currency exchange",
+      "BUY": "Purchase",
+      "SELL": "Sale",
+      "SPLIT": "Stock split",
+      "REVERSE_SPLIT": "Reverse split",
+      "RENAME": "Symbol change",
+      "MERGER": "Merger",
+      "SPINOFF": "Spin-off"
+    },
+    "kind": {
+      "VC_BUY": "Purchase of virtual currency",
+      "VC_SELL": "Sale of virtual currency",
+      "VC_TO_VC": "Crypto-to-crypto exchange",
+      "VC_PAYMENT": "Payment with virtual currency",
+      "OWN_TRANSFER": "Transfer between own accounts",
+      "FIAT_MOVEMENT": "Fiat deposit or withdrawal",
+      "FIAT_EXCHANGE": "Fiat currency exchange",
+      "DERIVATIVE": "Derivative",
+      "MANUAL_ADJUSTMENT": "Manual adjustment",
+      "NEEDS_REVIEW": "Not classified"
+    },
+    "amount": {
+      "VC_DISPOSAL_REVENUE": "Disposal revenue",
+      "VC_ACQUISITION_COST": "Acquisition cost",
+      "VC_DISPOSAL_COST": "Disposal cost"
+    },
+    "status": {
+      "AUTO": "automatic",
+      "NEEDS_REVIEW": "to review",
+      "MANUAL": "by hand"
+    },
+    "run": {
+      "QUEUED": "Waiting",
+      "RUNNING": "Running",
+      "SUCCEEDED": "Complete",
+      "PARTIAL": "Incomplete",
+      "FAILED": "Failed"
+    },
+    "error": {
+      "NETWORK": "no connection to the server",
+      "KEY_REJECTED": "the exchange does not accept the API key",
+      "KEY_NOT_READ_ONLY": "the API key is not read-only",
+      "NOT_READ_ONLY": "the API key is not read-only",
+      "INVALID_CREDENTIALS": "the exchange does not accept these keys",
+      "CREDENTIAL_NOT_FOUND": "no API key is stored",
+      "EXCHANGE_ERROR": "the exchange returned an error",
+      "STALE": "the sync did not finish in time",
+      "ENQUEUE_FAILED": "the job queue is not available",
+      "SYNC_ALREADY_RUNNING": "a sync is already running",
+      "SYNC_ACTIVE": "wait until the running sync ends",
+      "ACCOUNT_NOT_FOUND": "this account no longer exists",
+      "VALIDATION_FAILED": "check the entered values",
+      "INVALID_CLASSIFICATION": "check the classification and the amounts",
+      "PREVIEW_CHANGED": "the data changed after the preview, so preview the file again",
+      "INTERNAL_ERROR": "an unexpected server error"
     }
   }
 }
