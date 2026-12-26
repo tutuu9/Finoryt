@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
-    "next": "16.5.1",
-    "next-intl": "4.17.2",
+    "next": "16.5.3",
+    "next-intl": "4.17.5",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
