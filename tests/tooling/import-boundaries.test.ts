@@ -1,5 +1,5 @@
 import { ESLint } from 'eslint';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 const eslint = new ESLint();
 
@@ -7,6 +7,11 @@ async function lint(code: string, filePath: string) {
   const [result] = await eslint.lintText(code, { filePath });
   return result.messages;
 }
+
+// The first call loads ESLint and all plugins. From a cold disk cache that alone takes longer than one test may.
+beforeAll(async () => {
+  await lint('', 'packages/ledger/src/example.ts');
+}, 60_000);
 
 describe.each(['shared', 'ledger', 'tax-engine'])('import boundaries in %s', (packageName) => {
   const filePath = `packages/${packageName}/src/example.ts`;

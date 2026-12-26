@@ -1,0 +1,2 @@
+TradeID,BaseCoin,QuoteCoin,Side,ExecPrice,ExecValue,FilledQty,TradeTime,TradingFee,FeeToken
+demo-bybit-1,BTC,EUR,buy,90000,90,0.001,1773136800000,0.1,EUR

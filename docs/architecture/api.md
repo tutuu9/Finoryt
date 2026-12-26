@@ -1,6 +1,30 @@
-# REST API model (draft)
+# REST API model
 
-`/api/v1`, JSON, OpenAPI generated from NestJS decorators. Session cookie (HttpOnly, Secure, SameSite=Lax) + CSRF token for mutations. All resources are implicitly scoped to the current user; IDs from another user return 404.
+For the additional personal finance routes and authorization boundaries, see [the implementation overview](../../ARCHITECTURE.md#request-paths) and the [finance controller](../../apps/api/src/finance/finance.module.ts).
+
+`POST /api/v1/finance/report` includes `reconciliations` for groups touching the month. Send `PUT /api/v1/finance/reconciliations` with `{key, accepted, keepId?}` to record a decision. A duplicate confirmation requires a keeper from the group. Rejecting a match releases its members. One-to-one decisions continue to use `PUT /api/v1/finance/transfers`. All membership and amount checks run on the server.
+
+## Scenarios, balances, prices and portfolio
+
+All paths start with `/api/v1/finance`. Changes are audited without amounts or prices. The [guide](../finance.md) explains the rules behind the numbers.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /report {month}` | Also returns `scenarios` with their forecast and first month below zero, `balances` with status and difference, and wallets with `balance` and `checkedOn` |
+| `POST /scenarios`, `PUT /scenarios/{id}`, `DELETE /scenarios/{id}` | `{name, currency, monthlyIncome, monthlyExpenses, once, months}`. Names are unique per user. 409 `SCENARIO_NAME_TAKEN` or `SCENARIO_LIMIT` (20) |
+| `PUT /balances`, `DELETE /balances/{id}` | `{accountId, asset, date, amount}`. One balance per account, asset and day. An entered value replaces a statement value |
+| `POST /statements/{accountId}` | The preview also returns `balances` with the result of the running balance check per currency |
+| `POST /portfolio {month, currency}` | Value, net invested, holdings, chart points, returns per period, quantity adjustments and price warnings in PLN, EUR or USD. `portfolio` is null without investments. `ratesAvailable` is false when NBP did not answer |
+| `PUT /prices {asset, date, price, currency}` | Enters or corrects one closing price |
+| `DELETE /prices/{asset}/{date}`, `DELETE /prices/{asset}` | Removes one price or all prices of an asset |
+| `POST /prices/import {content, target?}` | Base64 CSV. 400 `INVALID_ROW_n` or `INVALID_TABLE`. Returns `{stored, manual, skipped}` |
+| `POST /prices/update` | Downloads missing daily closes of the user's coins from OKX EU. Returns `{stored, missing, pending}`. 409 `UPDATE_RUNNING` while another update of the same user runs |
+
+Dates are calendar days in Poland and cannot lie in the future. Invalid input returns 400 `INVALID_INPUT`, and IDs of another user return 404.
+
+## Conventions and planned resources
+
+`/api/v1`, JSON, OpenAPI generated from NestJS decorators. Session cookie (HttpOnly, Secure, SameSite=Lax) + trusted Origin or Referer check for mutations. All resources are implicitly scoped to the current user; IDs from another user return 404.
 
 Decimal values are serialized as **strings** (`"4215.21"`), never JSON numbers.
 

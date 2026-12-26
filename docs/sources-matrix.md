@@ -24,6 +24,7 @@ Poland is **not** on MEXC's prohibited-jurisdiction list (User Agreement updated
 | Source | Data | Format | Period | API | Status |
 |---|---|---|---|---|---|
 | **NBP** | Table A mid rates (`mid`), table number (`no`), `effectiveDate` | JSON / XML | From 2002-01-02; max **93 days** per query; 404 when no table for the date/range | `https://api.nbp.pl/api/exchangerates/rates/a/{code}/{startDate}/{endDate}/`; HTTPS only since 2025-08-01; rate limits not stated | D |
+| **OKX EU public prices** (portfolio value only, checked 2026-12-24) | Daily closing price of a coin | JSON | EUR pairs since late 2023, USDT pairs since before 2019; max **300 days** per request | `https://eea.okx.com/api/v5/market/history-candles`, no key, 20 requests per 2 s by IP | D |
 
 ## Manual input
 

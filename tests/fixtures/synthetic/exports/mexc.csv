@@ -1,0 +1,2 @@
+UID,Pairs,Time,Side,Filled Price,Executed Amount,Total,Fee,Role
+demo,BTC_EUR,2026-03-30 10:00:00,BUY,50000 EUR,0.002 BTC,100 EUR,0.1 EUR,Taker

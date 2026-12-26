@@ -1,0 +1,5 @@
+date,orderId,fillId,kind,amount,currency,fee,instrument,symbol,quantity
+2026-03-01,o1,f1,BUY,-100,EUR,1,ETF,DEMO,1
+2026-03-01,o1,f2,BUY,-100,EUR,1,ETF,DEMO,1
+2026-03-02,o2,f3,SELL,125,EUR,1,ETF,DEMO,1
+2026-03-03,o3,f4,BUY,-25.99,USD,0,STOCK,EXAMPLE,0.100000000000000001

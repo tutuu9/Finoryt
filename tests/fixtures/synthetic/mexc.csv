@@ -1,0 +1,2 @@
+id,symbol,baseAsset,quoteAsset,isBuyer,time,qty,quoteQty,price,commission,commissionAsset
+demo-mexc-1,BTCEUR,BTC,EUR,true,1773136800000,0.001,90,90000,0.1,EUR

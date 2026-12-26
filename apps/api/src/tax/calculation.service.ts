@@ -4,6 +4,7 @@
  *   tax-engine entries → calculatePit38Crypto → immutable ReportSnapshot.
  * The snapshot stores the complete engine input, so it can be recomputed and verified later.
  */
+import { duplicateIds } from '../finance/duplicates.js';
 import type { PrismaClient } from '@finoryt/database';
 import type { FetchLike } from '@finoryt/integrations';
 import { toTaxEntries, type Classification, type LedgerEvent } from '@finoryt/ledger';
@@ -50,7 +51,7 @@ export class CalculationService {
     if (!ruleSetForYear(taxYear)) throw new CalculationError('UNSUPPORTED_YEAR', `Tax year ${taxYear} is not supported (no verified rule set).`);
 
     const rows = await this.prisma.ledgerEvent.findMany({
-      where: { userId, status: 'ACTIVE', localDate: yearRange(taxYear) },
+      where: { userId, account:{userId},id:{notIn:await duplicateIds(this.prisma,userId)}, financeKind: null, status: 'ACTIVE', localDate: yearRange(taxYear) },
       include: { account: { select: { source: true } }, legs: { orderBy: { position: 'asc' } }, classifications: { where: { supersededAt: null }, orderBy: { createdAt: 'desc' }, take: 1 } },
       orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }],
     });
@@ -143,11 +144,11 @@ export class CalculationService {
 
   private async isStale(userId: string, taxYear: number, since: Date): Promise<boolean> {
     const [events, classifications, carry, carryChanges] = await Promise.all([
-      this.prisma.ledgerEvent.count({ where: { userId, localDate: yearRange(taxYear), createdAt: { gt: since } } }),
+      this.prisma.ledgerEvent.count({ where: { userId, financeKind: null, localDate: yearRange(taxYear), createdAt: { gt: since } } }),
       this.prisma.classification.count({ where: { event: { userId, localDate: yearRange(taxYear) }, OR: [{ createdAt: { gt: since } }, { supersededAt: { gt: since } }] } }),
       this.prisma.carryForward.count({ where: { userId, fromYear: taxYear - 1, createdAt: { gt: since } } }),
       // Selecting another candidate does not create a row; the audit entry records the change.
-      this.prisma.auditLog.count({ where: { userId, action: CARRY_FORWARD_AUDIT, entityId: String(taxYear), at: { gt: since } } }),
+      this.prisma.auditLog.count({ where: { userId, action: {in:[CARRY_FORWARD_AUDIT,'duplicate.changed']}, entityId: String(taxYear), at: { gt: since } } }),
     ]);
     return events + classifications + carry + carryChanges > 0;
   }

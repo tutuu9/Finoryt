@@ -75,15 +75,45 @@ function nbp(response, from, to) {
   reply(response, 200, `{"table":"A","code":"EUR","currency":"euro","rates":[${rates.join(',')}]}`);
 }
 
+// Public daily candles: one listed pair with the same close every day. A signed request would reveal the account.
+function candles(request, response, query) {
+  if (okxHeaders.some((header) => request.headers[header])) {
+    return json(response, 400, { error: 'Public prices must be requested without account headers' });
+  }
+  if (query.get('instId') !== 'BTC-EUR') {
+    return json(response, 200, { code: '51001', msg: 'Unknown synthetic instrument', data: [] });
+  }
+  const today = Math.floor(Date.now() / dayMs) * dayMs;
+  const data = [];
+  let day = Math.min(today, Number(query.get('after')) - dayMs);
+  for (; day >= Date.parse('2025-01-01T00:00:00Z') && data.length < 300; day -= dayMs) {
+    data.push([String(day), '15000', '15000', '15000', '15000', '1', '1', '1', day < today ? '1' : '0']);
+  }
+  okx(response, data);
+}
+
 createServer((request, response) => {
   const url = new URL(request.url, 'http://fixture');
   if (request.method !== 'GET') return json(response, 405, { error: 'Fixture accepts GET only' });
   if (url.pathname === '/health') return json(response, 200, { status: 'ok' });
+  if (url.pathname.startsWith('/api/v0/equity/')) {
+    if (!request.headers.authorization?.startsWith('Basic ')) return json(response, 401, {});
+    if (url.pathname.endsWith('/positions')) return json(response, 200, [{
+      instrument: { ticker: 'SYNTH' }, quantity: '0.5',
+      walletImpact: { currency: 'EUR', currentValue: '12', totalCost: '10', unrealizedProfitLoss: '2' },
+    }]);
+    if (url.pathname.endsWith('/metadata/instruments')) return json(response, 200, [{ ticker: 'SYNTH', type: 'ETF' }]);
+    if (url.pathname.endsWith('/history/orders')) return json(response, 200, {items:[{
+      order: { id: '12', ticker: 'SYNTH', side: 'BUY' },
+      fill: { type: 'TRADE', id: '567', filledAt: '2026-03-10T12:00:00Z', quantity: '0.5', walletImpact: { currency: 'EUR', netValue: '-10' } },
+    }], nextPagePath: null});
+  }
   const range = nbpPath.exec(url.pathname);
   if (range) return nbp(response, range[1], range[2]);
   if (url.pathname.startsWith('/api/exchangerates/rates/a/usd/')) {
     return json(response, 404, { error: 'No synthetic USD rates' });
   }
+  if (url.pathname === '/api/v5/market/history-candles') return candles(request, response, url.searchParams);
   if (url.pathname === '/api/v5/public/time') return okx(response, [{ ts: String(Date.now()) }]);
 
   const rows = okxRows.get(url.pathname);
