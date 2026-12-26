@@ -14,15 +14,19 @@ interface Account {
   source: string;
   label: string;
   credential: null | { maskedKey: string; verification: string; lastUsedAt: string | null };
+  autoSync: null | { enabled: boolean; intervalDays: number; paused: boolean };
 }
 interface Run {
   id: string;
   status: string;
+  trigger: 'USER' | 'SCHEDULE';
   startedAt: string;
   finishedAt: string | null;
   errorCode: string | null;
   stats: { rawInserted?: number; eventsInserted?: number; needsReview?: number };
 }
+
+const hasActiveRun = (runs: Run[]) => runs.some((r) => r.status === 'QUEUED' || r.status === 'RUNNING');
 
 const SOURCES = ['OKX_EU', 'BYBIT_EU', 'MEXC', 'REVOLUT', 'ZEN', 'MBANK', 'XTB', 'TRADING_212'] as const;
 const input = 'w-full rounded-md bg-transparent p-2 ring-1 ring-[var(--muted)]/30';
@@ -85,16 +89,22 @@ function AccountCard({ account, onChange }: { account: Account; onChange(): void
   const [editing, setEditing] = useState(!account.credential);
   const https = typeof window !== 'undefined' && window.location.protocol === 'https:';
 
-  const loadRuns = useCallback(async () => setRuns(await api<Run[]>(`/api/v1/accounts/${account.id}/sync-runs`)), [account.id]);
+  const loadRuns = useCallback(async () => {
+    const next = await api<Run[]>(`/api/v1/accounts/${account.id}/sync-runs`);
+    setRuns(next);
+    return next;
+  }, [account.id]);
   useEffect(() => {
     void loadRuns();
   }, [loadRuns]);
-  // Refresh while a run is active.
+  // Refresh while a run is active; its result can also pause or resume the automatic sync.
   useEffect(() => {
-    if (!runs.some((r) => r.status === 'QUEUED' || r.status === 'RUNNING')) return;
-    const id = setInterval(() => void loadRuns(), 3000);
+    if (!hasActiveRun(runs)) return;
+    const id = setInterval(async () => {
+      if (!hasActiveRun(await loadRuns())) onChange();
+    }, 3000);
     return () => clearInterval(id);
-  }, [runs, loadRuns]);
+  }, [runs, loadRuns, onChange]);
 
   const fail = (e: unknown) => setMsg(`${t('failed')}: ${e instanceof ApiError ? e.code : 'ERROR'}`);
 
@@ -123,6 +133,12 @@ function AccountCard({ account, onChange }: { account: Account; onChange(): void
     } catch (e) {
       fail(e);
     }
+  };
+
+  const setAutoSync = async (enabled: boolean) => {
+    setMsg(null);
+    await api(`/api/v1/accounts/${account.id}`, { method: 'PATCH', body: JSON.stringify({ autoSync: enabled }) }).catch(fail);
+    onChange();
   };
 
   const removeKeys = async () => {
@@ -158,13 +174,23 @@ function AccountCard({ account, onChange }: { account: Account; onChange(): void
           <button className={button}>{t('saveKeys')}</button>
         </form>
       )}
+      {account.autoSync && (
+        <div className="text-sm">
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" checked={account.autoSync.enabled} onChange={(event) => void setAutoSync(event.currentTarget.checked)} />
+            {t('autoSync', { days: account.autoSync.intervalDays })}
+          </label>
+          {account.autoSync.enabled && account.autoSync.paused && <p role="alert" className="text-amber-600">{t('autoSyncPaused')}</p>}
+          {!account.autoSync.enabled && <p className="text-xs text-[var(--muted)]">{t('autoSyncOff')}</p>}
+        </div>
+      )}
       {['OKX_EU','BYBIT_EU','MEXC'].includes(account.source) && <AccountCoverage id={account.id} lastRun={runs.find((r) => r.status === 'PARTIAL' || r.status === 'SUCCEEDED')?.id} />}
       {msg && <p className="text-sm text-[var(--muted)]">{msg}</p>}
       {runs.length > 0 && (
         <ul className="text-xs text-[var(--muted)]">
           {runs.slice(0, 5).map((r) => (
             <li key={r.id}>
-              {new Date(r.startedAt).toLocaleString(locale)} · {r.status}
+              {new Date(r.startedAt).toLocaleString(locale)} · {r.trigger === 'SCHEDULE' ? `${t('scheduled')} · ` : ''}{r.status}
               {r.errorCode ? ` · ${r.errorCode}` : ''}
               {r.stats?.rawInserted !== undefined ? ` · +${r.stats.rawInserted} / ${t('review')}: ${r.stats.needsReview ?? 0}` : ''}
             </li>

@@ -62,7 +62,7 @@ The API loads the owner's history, balances, prices and transfer decisions in on
 
 ## Background jobs
 
-Exchange sync uses pg-boss on PostgreSQL (ADR-0007) and rechecks run ownership. Statement import, rate prefetch, price update, report and export are request-driven.
+Exchange sync, the daily tax reminders and the hourly sync schedule use pg-boss on PostgreSQL (ADR-0007). Every job that works on one user's data carries `userId` and rechecks ownership; the two scheduled jobs (`reminders.daily`, `sync.schedule`) go through all users and handle each one separately. Statement import, rate prefetch, price update, report and export are request-driven.
 
 ## Shared model for files and APIs
 

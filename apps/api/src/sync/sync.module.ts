@@ -29,6 +29,7 @@ export interface SyncRunView {
   id: string;
   status: string;
   origin: string;
+  trigger: string;
   adapterVersion: string;
   startedAt: string;
   finishedAt: string | null;
@@ -37,6 +38,11 @@ export interface SyncRunView {
   errorCode: string | null;
   errorMessage: string | null;
   stats: Partial<SyncStats>;
+}
+
+export interface StartOptions {
+  trigger?: 'USER' | 'SCHEDULE';
+  delaySeconds?: number;
 }
 
 export interface CoverageView {
@@ -63,6 +69,7 @@ export class SyncRunsService {
       id: run.id,
       status: run.status,
       origin: run.origin,
+      trigger: run.trigger,
       adapterVersion: run.adapterVersion,
       startedAt: run.startedAt.toISOString(),
       finishedAt: run.finishedAt?.toISOString() ?? null,
@@ -74,7 +81,7 @@ export class SyncRunsService {
     };
   }
 
-  async start(userId: string, accountId: string): Promise<SyncRunView> {
+  async start(userId: string, accountId: string, { trigger = 'USER', delaySeconds = 0 }: StartOptions = {}): Promise<SyncRunView> {
     const account = await this.ownedAccount(userId, accountId);
     if (!SUPPORTED.has(account.source)) {
       throw new UnprocessableEntityException({ code: 'SOURCE_SYNC_NOT_SUPPORTED', detail: `In-app sync for ${account.source} is not available yet.` });
@@ -90,7 +97,7 @@ export class SyncRunsService {
 
     let run;
     try {
-      run = await this.prisma.syncRun.create({ data: { userId, accountId, origin: 'API', adapterVersion: 'pending' } });
+      run = await this.prisma.syncRun.create({ data: { userId, accountId, origin: 'API', trigger, adapterVersion: 'pending' } });
     } catch (error) {
       // Partial unique index SyncRun_one_active_per_account
       if ((error as { code?: string }).code === 'P2002') throw new ConflictException({ code: 'SYNC_ALREADY_RUNNING', detail: 'A sync for this account is already queued or running.' });
@@ -99,12 +106,12 @@ export class SyncRunsService {
 
     const data: SyncJobData = { userId, accountId, syncRunId: run.id };
     try {
-      await this.queue.send(SYNC_JOB, data, { singletonKey: accountId, retryLimit: 2, retryBackoff: true, retryDelay: 30, expireInSeconds: 3600 });
+      await this.queue.send(SYNC_JOB, data, { singletonKey: accountId, retryLimit: 2, retryBackoff: true, retryDelay: 30, expireInSeconds: 3600, ...(delaySeconds > 0 && { startAfter: delaySeconds }) });
     } catch {
       await this.prisma.syncRun.update({ where: { id: run.id }, data: { status: 'FAILED', errorCode: 'ENQUEUE_FAILED', errorMessage: 'The job queue is not available.', finishedAt: new Date() } });
       throw new ServiceUnavailableException({ code: 'ENQUEUE_FAILED', detail: 'The job queue is not available.' });
     }
-    await this.prisma.auditLog.create({ data: { userId, actor: userId, action: 'sync.requested', entity: 'exchangeAccount', entityId: accountId, after: { syncRunId: run.id } } });
+    await this.prisma.auditLog.create({ data: { userId, actor: trigger === 'USER' ? userId : 'scheduler', action: 'sync.requested', entity: 'exchangeAccount', entityId: accountId, after: { syncRunId: run.id } } });
     return this.view(run);
   }
 

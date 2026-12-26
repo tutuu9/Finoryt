@@ -10,6 +10,6 @@ Primary interface: Telegram chat bot + Mini App ([ADR-0011](adr/0011-telegram-pr
 | 2b. Telegram interface | Bot (linking, summary, sync, review count, settings) + Mini App auth + web app screens inside Telegram | **next** — #54–#57, #11 |
 | 3. Sources & reconciliation | Bybit EU, MEXC, banks, matching, manual operations, carry-forward | — |
 | 4. Calendar & public MVP | Deadlines and reminders via the bot, security pass, VPS deployment with HTTPS, release v0.1.0 | — |
-| 5. Extensions | PDF/XLSX, ICS, scheduled sync, 2027 rules, Earn/staking rules | — |
+| 5. Extensions | PDF/XLSX, ICS, scheduled sync, 2027 rules, Earn/staking rules | scheduled sync implemented (#50) |
 
 Tax-year timeline: PIT-38 for **2026** is filed 15 Feb – 30 Apr 2027 — the Telegram MVP should be usable by **early February 2027**.

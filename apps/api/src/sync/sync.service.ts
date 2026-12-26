@@ -20,6 +20,7 @@ import type { PrismaClient } from '@finoryt/database';
 import {
   BYBIT_ADAPTER_VERSION,
   BybitEuClient,
+  isKeyRejected,
   mapBybitEu,
   mapMexc,
   mapOkxEu,
@@ -34,6 +35,7 @@ import {
   syncBybitEu,
   syncMexc,
   syncOkxEu,
+  TRADE_HISTORY,
   type FetchLike,
   type Logger,
   type OkxDatasets,
@@ -81,7 +83,8 @@ export interface SyncDeps {
   logger?: Logger;
 }
 
-export const SYNC_SOURCES = new Set(['OKX_EU', 'BYBIT_EU', 'MEXC']);
+export type SyncSource = keyof typeof TRADE_HISTORY;
+export const SYNC_SOURCES: ReadonlySet<string> = new Set(Object.keys(TRADE_HISTORY));
 
 type Mapper = (accountId: string, datasets: Record<string, readonly unknown[]>) => ReturnType<typeof mapOkxEu>;
 
@@ -220,11 +223,13 @@ function collected(sink: MemorySink): Pick<Fetched, 'datasets' | 'coverage' | 'w
 }
 
 /** Error code/message safe to store and show: exchange error text, never request headers or secrets. */
-function describe(error: unknown): { code: string; message: string } {
+function describe(source: string, error: unknown): { code: string; message: string } {
   if (error instanceof SyncError) return { code: error.code, message: error.message };
   if (error instanceof NotReadOnlyKeyError) return { code: 'KEY_NOT_READ_ONLY', message: error.message };
   const name = (error as Error)?.name;
-  if (name === 'HttpError' || name === 'OkxApiError' || name === 'BybitApiError') return { code: 'EXCHANGE_ERROR', message: (error as Error).message.slice(0, 500) };
+  if (name === 'HttpError' || name === 'OkxApiError' || name === 'BybitApiError') {
+    return { code: isKeyRejected(source as SyncSource, error) ? 'KEY_REJECTED' : 'EXCHANGE_ERROR', message: (error as Error).message.slice(0, 500) };
+  }
   return { code: 'INTERNAL_ERROR', message: `Unexpected ${name ?? 'error'}` };
 }
 
@@ -278,7 +283,7 @@ export class SyncService {
       });
       return { status, stats };
     } catch (error) {
-      const { code, message } = describe(error);
+      const { code, message } = describe(run.account.source, error);
       await prisma.syncRun.update({ where: { id: run.id }, data: { status: 'FAILED', errorCode: code, errorMessage: message, finishedAt: this.now() } });
       return { status: 'FAILED', errorCode: code };
     }

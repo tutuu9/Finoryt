@@ -31,7 +31,7 @@ Decimal values are serialized as **strings** (`"4215.21"`), never JSON numbers.
 | Resource | Endpoints |
 |---|---|
 | Tax years | `GET/POST /tax-years`, `GET /tax-years/{year}` (status, coverage, blockers, next deadline); `GET /tax-years/{year}/completeness` (covered days and problems per exchange account, operations to review, unknown assets) |
-| Sources & accounts | `GET/POST /sources`, `POST /sources/{id}/accounts`, `DELETE /sources/{id}` |
+| Sources & accounts | `GET/POST /sources`, `POST /sources/{id}/accounts`, `DELETE /sources/{id}`; `PATCH /accounts/{id}` `{autoSync}` (scheduled sync on or off) |
 | Imports | `POST /imports` (multipart) → preview; `POST /imports/{id}/confirm`; `GET /imports/{id}` (stats, row errors); `GET /imports` |
 | Events | `GET /events?year=&type=&status=&q=&sort=&page=`; `GET /events/{id}` (legs, raw records, classification history, documents, FX); `POST /events` (manual); `POST /events/{id}/adjustments` |
 | Classification | `POST /events/{id}/classification` `{taxKind, reason}` |

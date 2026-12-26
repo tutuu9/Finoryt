@@ -16,7 +16,7 @@ NestJS 12 (ESM) REST API and background worker (pg-boss) for Finoryt.
 
 ## Exchange accounts and credentials
 
-- `GET/POST /api/v1/accounts`, `DELETE /api/v1/accounts/:id`, `PUT/DELETE /api/v1/accounts/:id/credentials`.
+- `GET/POST /api/v1/accounts`, `PATCH/DELETE /api/v1/accounts/:id`, `PUT/DELETE /api/v1/accounts/:id/credentials`.
 - Credentials are encrypted with AES-256-GCM (random IV, account id as AAD) using `CREDENTIALS_KEYS`; only a masked key is ever returned. OKX EU keys are rejected unless their permission is exactly `read_only`; Bybit EU and MEXC keys are marked "unverifiable".
 - Foreign or unknown ids return 404. All changes are written to the audit log without secret values.
 
@@ -28,9 +28,26 @@ For encryption key rotation, stop the API and worker. Add the new highest-versio
 - The worker re-checks that run, account and user match the job, decrypts the credential, runs the read-only sync of the account's source, then writes raw records (`createMany … skipDuplicates`), new events with legs and a rule classification per chunk in one transaction. Retrying or re-syncing never duplicates data.
 - A raw record that has not produced an operation yet (e.g. a deposit still waiting for confirmations) is updated when the exchange reports a newer state. A record that already backs an operation is never changed.
 - Incremental: a new run starts at the end of the last completed run minus 7 days (first run: OKX EU 2021-02-01, Bybit EU account registration, MEXC 2024-10-01). MEXC always re-reads at least the last 89 days of deposits and withdrawals.
-- Status `SUCCEEDED`, `PARTIAL` (a dataset failed or rows could not be parsed — listed in `stats.issues`; `stats.unmapped` counts the unreadable records of the whole stored history), or `FAILED` with `errorCode` / `errorMessage` (exchange error text, never secrets).
+- Status `SUCCEEDED`, `PARTIAL` (a dataset failed or rows could not be parsed — listed in `stats.issues`; `stats.unmapped` counts the unreadable records of the whole stored history), or `FAILED` with `errorCode` / `errorMessage` (exchange error text, never secrets). `KEY_REJECTED` means that the exchange no longer accepts the key (expired, removed, wrong IP address or permissions), `KEY_NOT_READ_ONLY` that an OKX key can do more than read; both need a new key. Other exchange errors are `EXCHANGE_ERROR`.
 - `GET /api/v1/accounts/:id/sync-runs`, `GET /api/v1/sync-runs/:id`, `GET /api/v1/accounts/:id/coverage` (covered period and stored record count per dataset, plus source limitations such as "spot fills only for 3 months").
 - Other sources: 422 `SOURCE_SYNC_NOT_SUPPORTED`. Limits per exchange: [OKX EU](../../docs/integrations/okx-eu.md), [Bybit EU](../../docs/integrations/bybit-eu.md), [MEXC](../../docs/integrations/mexc.md).
+
+## Automatic sync
+
+The worker runs `sync.schedule` every hour (at minute 17, `src/sync/auto-sync.ts`). It queues the normal `sync.account` job for each account with a stored key that is due, so the guarantees above apply unchanged: one active run per account, ownership re-check, idempotent writes. The decision depends only on the run journal; a missed or repeated tick does no harm.
+
+| Source | Interval | API returns trades for |
+|---|---|---|
+| MEXC | 1 day | 30 days |
+| OKX EU | 7 days | 89 days |
+| Bybit EU | 7 days | whole history |
+
+- The interval counts from the last complete sync, manual or automatic. The first automatic sync starts an hour after the key was stored.
+- After a failed or incomplete sync (a dataset could not be downloaded) the next attempt follows in 1 h, 4 h, 16 h, … but never later than the interval.
+- When the exchange rejects the key twice in a row (`KEY_REJECTED`, `KEY_NOT_READ_ONLY`), automatic sync pauses until a new key is stored or a manual sync succeeds.
+- Per tick and exchange at most five accounts are queued, five minutes apart; the rest wait for the next tick. The worker processes one sync at a time.
+- `PATCH /api/v1/accounts/:id {autoSync}` turns it off or on for one account (default: on). Accounts with a key return `autoSync: {enabled, intervalDays, paused}`. Runs have `trigger` = `USER` or `SCHEDULE`; the audit log names `scheduler` as the actor.
+- When an automatic sync fails, linked Telegram users get one message per reason until the next complete sync or new key. It is claimed in `ReminderDelivery` before sending; if sending fails, the next tick tries again. It contains the account name, the reason and what to do, never amounts, keys or exchange messages. The switch for deadline reminders does not affect it.
 
 ## PIT-38 calculation and snapshots
 

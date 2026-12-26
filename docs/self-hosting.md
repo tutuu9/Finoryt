@@ -58,7 +58,7 @@ nginx `server` block for 443 (certificate via `certbot certonly --webroot`): `pr
 | caddy | HTTPS (Let's Encrypt), `/api/*` → api, rest → web | 80, 443 |
 | web | Next.js app / Mini App | internal |
 | api | REST API + Better Auth | internal |
-| worker | background jobs (sync) | internal |
+| worker | background jobs (sync, hourly check for due automatic syncs, reminders) | internal |
 | bot | Telegram bot (profile `telegram`) | — (long polling) |
 | migrate | `prisma migrate deploy`, runs once per start | — |
 | db | PostgreSQL 17, volume `db-data` | internal |

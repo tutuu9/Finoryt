@@ -31,6 +31,7 @@ Checked 2026-11-29. Real export: **pending file verification**.
 - `GET /api/v5/asset/deposit-history`, `GET /api/v5/asset/withdrawal-history` — cursor `after`=ts (exclusive), 100/page, 6 req/s; withdrawals include `fee` and `feeCcy`; depth not stated.
 - `GET /api/v5/asset/convert/history` — cursor by ts, 100/page; fields: tradeId, instId, side, fillPx, baseCcy, quoteCcy, fillBaseSz, fillQuoteSz, state, ts.
 - `GET /api/v5/account/config` → `perm` (e.g. `read_only` or `read_only,withdraw,trade`) — `finoryt-sync` aborts unless exactly `read_only`.
+- Errors that mean the key itself must be replaced (`KEY_REJECTED`): 50101, 50105, 50110, 50111, 50113, 50119, 50120. Source: error codes at <https://my.okx.com/docs-v5/en/>, checked 2026-12-22. Only keys with trade or withdraw permission expire after 14 days without use, so a read-only key does not.
 - Signature: prehash `timestamp + METHOD + requestPath(incl. query) + body`, HMAC-SHA256, Base64; timestamp ISO-8601 UTC ms (±30 s; clock is aligned via `/api/v5/public/time`).
 
 ## API mapping (implemented: `packages/integrations/src/okx-eu/map.ts`, mapper 0.2.0)
