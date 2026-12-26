@@ -10,6 +10,7 @@
     "start": "next start -p 3001"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "5.3.1",
     "next": "16.5.1",
     "next-intl": "4.17.2",
     "react": "19.3.1",

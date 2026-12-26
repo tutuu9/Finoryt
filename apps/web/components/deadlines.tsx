@@ -2,7 +2,9 @@
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
+import { formatDay } from '@/lib/format';
 import { calendarIcs } from '@/lib/calendar-ics';
+import { card, link } from './ui';
 
 interface CalendarEvent {
   kind: 'DOWNLOAD_STATEMENTS' | 'REVIEW_OPERATIONS' | 'FILING_OPENS' | 'FILING_DEADLINE' | 'PAYMENT_DEADLINE';
@@ -10,7 +12,12 @@ interface CalendarEvent {
   verified: boolean;
 }
 
-const warsawDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit' });
+const warsawDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Warsaw',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 
 export function Deadlines({ year }: { year: number }) {
   const t = useTranslations('calendar');
@@ -50,28 +57,30 @@ export function Deadlines({ year }: { year: number }) {
   };
 
   return (
-    <section className="rounded-xl bg-[var(--card)] p-3 text-sm">
+    <section className={`${card} text-sm`}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h2 className="font-medium">{t('title')}</h2>
-        <button
-          className="min-h-11 rounded-md border border-[var(--muted)] bg-[var(--bg)] px-3 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 active:bg-[var(--card)]"
-          type="button"
-          onClick={download}
-        >
+        <h2 className="text-base font-semibold">{t('title')}</h2>
+        <button className={link} type="button" onClick={download}>
           {t('downloadIcs')}
         </button>
       </div>
-      <ul className="space-y-1">
+      <ul className="divide-y divide-line">
         {events.map((e) => (
-          <li key={e.kind} className={`flex justify-between gap-3 ${e.date < today ? 'text-[var(--muted)] line-through' : ''}`}>
-            <span>{t(e.kind)}{!e.verified && <span title={t('unverified')}> *</span>}</span>
+          <li
+            key={e.kind}
+            className={`flex justify-between gap-3 py-2 ${e.date < today ? 'text-muted line-through' : ''}`}
+          >
+            <span>
+              {t(e.kind)}
+              {!e.verified && <span title={t('unverified')}> *</span>}
+            </span>
             <time className="shrink-0 tabular-nums" dateTime={e.date}>
-              {new Date(`${e.date}T00:00:00Z`).toLocaleDateString(locale, { timeZone: 'UTC' })}
+              {formatDay(e.date, locale)}
             </time>
           </li>
         ))}
       </ul>
-      {events.some((e) => !e.verified) && <p className="mt-2 text-xs text-[var(--muted)]">* {t('unverified')}</p>}
+      {events.some((e) => !e.verified) && <p className="mt-2 text-xs text-muted">* {t('unverified')}</p>}
     </section>
   );
 }

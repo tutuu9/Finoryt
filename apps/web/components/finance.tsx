@@ -1,14 +1,29 @@
 'use client';
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { api, del, post } from '@/lib/api';
-import { formatDay, formatPercent } from '@/lib/format';
-import { BackLink } from './back-link';
+import { formatLegs } from '@/lib/codes';
+import { formatAmount, formatDay, formatEstimate, formatNumber, formatPercent } from '@/lib/format';
+import { useTelegramBack } from './back-link';
 import { Balances, type BalanceCheck } from './balances';
-import { base, button, errorCode, heading, input, line, link, note, notice } from './finance-ui';
+import {
+  base,
+  button,
+  danger,
+  errorCode,
+  heading,
+  input,
+  line,
+  link,
+  note,
+  notice,
+  secondary,
+  summary,
+} from './finance-ui';
 import { Portfolio } from './portfolio';
 import { Scenarios, type ForecastMonth, type SavedScenario, type ScenarioInput } from './scenarios';
+import { Badge, card, LoadError, Loading, Notice, submitForm, title } from './ui';
+import { useCode } from './use-code';
 
 type Money = { asset: string; amount: string };
 type Wallet = Money & { account: string; balance: string | null; checkedOn: string | null };
@@ -80,10 +95,19 @@ type Report = {
 type ResponseRow = Money | Wallet | Activity | Plan;
 type Message = { question: string; intent: string; rows: ResponseRow[] };
 const categories = ['food', 'home', 'transport', 'health', 'entertainment', 'salary', 'other'];
-function legs(a: Activity) {
-  return a.legs
-    .map((l) => (l.role === 'IN' ? '+' : '−') + l.quantity + ' ' + l.asset + (l.role === 'FEE' ? ' (FEE)' : ''))
-    .join(' / ');
+/** Texts shared by the lists below: recorded amounts, movements and kinds of operations. */
+function useFormat() {
+  const locale = useLocale();
+  const code = useCode();
+  const fee = useTranslations('operations')('fee');
+  return {
+    amount: (value: string, asset: string, signed = false) => formatAmount(value, asset, locale, signed),
+    number: (value: string) => formatNumber(value, locale),
+    day: (date: string) => formatDay(date, locale),
+    legs: (a: Pick<Activity, 'legs'>) => formatLegs(a.legs, locale, fee),
+    kind: (value: string) => code('type', value),
+    source: (value: string) => code('source', value),
+  };
 }
 function ReconciliationList({
   report,
@@ -93,6 +117,7 @@ function ReconciliationList({
   save: (path: string, data: object) => Promise<boolean>;
 }) {
   const t = useTranslations('finance');
+  const format = useFormat();
   const [limit, more] = useState(25);
   const [busy, setBusy] = useState(false);
   const list = [...report.reconciliations].sort(
@@ -111,13 +136,15 @@ function ReconciliationList({
   return (
     <section className="space-y-3">
       <p className={note}>{t('reconcileHint')}</p>
-      {report.truncated && <p role="alert">{t('groupLimit')}</p>}
+      {report.truncated && <Notice role="alert">{t('groupLimit')}</Notice>}
       {!list.length && <p>{t('groupEmpty')}</p>}
       {list.slice(0, limit).map((g) => (
-        <article key={g.key} className="rounded-xl bg-[var(--card)] px-4 py-3">
+        <article key={g.key} className={card}>
           <header className="flex flex-wrap justify-between gap-2">
             <strong>{t('group' + g.kind)}</strong>
-            <span className="text-[var(--accent)]">{t('match' + g.status)}</span>
+            <Badge tone={g.status === 'REVIEW' ? 'warn' : g.status === 'CONFIRMED' ? 'ok' : 'neutral'}>
+              {t('match' + g.status)}
+            </Badge>
           </header>
           {g.kind === 'DUPLICATE' && <p className="mt-2">{t('duplicateHelp')}</p>}
           {g.kind === 'DUPLICATE' && g.members.some((m) => ['OKX_EU', 'BYBIT_EU', 'MEXC'].includes(m.source)) && (
@@ -127,12 +154,12 @@ function ReconciliationList({
             <div key={m.id} className={line}>
               <div className="min-w-0 flex-1">
                 <div>
-                  {m.account} · {m.date} · {m.kind}
+                  {m.account} · {format.day(m.date)} · {format.kind(m.kind)}
                 </div>
                 <div className={note}>
                   {m.description} · {m.occurredAt} · {m.id}
                 </div>
-                <b>{legs(m)}</b>
+                <b>{format.legs(m)}</b>
               </div>
               {g.kind === 'DUPLICATE' &&
                 (g.status === 'CONFIRMED' ? (
@@ -146,7 +173,7 @@ function ReconciliationList({
           ))}
           {g.rate && (
             <p className="my-2">
-              1 {g.from} ≈ {g.rate} {g.to}
+              1 {g.from} ≈ {format.number(g.rate)} {g.to}
             </p>
           )}
           <footer className="mt-2 flex flex-wrap gap-4">
@@ -175,120 +202,128 @@ function ReconciliationList({
 function Summary({ report: r }: { report: Report }) {
   const t = useTranslations('finance');
   const locale = useLocale();
+  const format = useFormat();
   return (
     <>
-      <div className="rounded-xl bg-[var(--card)] px-4 py-2">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {(['income', 'expenses', 'fees'] as const).map((field) => (
-          <div key={field} className="flex flex-wrap justify-between gap-2 py-2">
-            <span>{t(field)}</span>
-            <div className={'text-right text-lg font-semibold ' + (field === 'income' ? 'text-[var(--accent)]' : '')}>
-              {r[field].length
-                ? r[field].map((m) => (
-                    <p key={m.asset}>
-                      {m.amount} {m.asset}
-                    </p>
-                  ))
-                : '—'}
-            </div>
+          <div key={field} className={`${card} ${field === 'fees' ? 'max-sm:col-span-2' : ''}`}>
+            <dt className="text-muted">{t(field)}</dt>
+            <dd className={`mt-1 text-xl font-semibold tracking-tight ${field === 'income' ? 'text-accent' : ''}`}>
+              {r[field].length ? r[field].map((m) => <p key={m.asset}>{format.amount(m.amount, m.asset)}</p>) : '—'}
+            </dd>
           </div>
         ))}
-      </div>
-      {!!r.categories.length && (
-        <>
-          <h2 className={heading}>{t('byCategory')}</h2>
-          {r.categories.map((c) => (
-            <div key={c.category + c.asset} className={line}>
-              <span>{c.category === '—' ? '—' : t(c.category)}</span>
-              {c.amount} {c.asset}
+      </dl>
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
+        <section className={card}>
+          <h2 className={heading + ' !mt-0'}>{t('wallets')}</h2>
+          <p className={note}>{t('history')}</p>
+          {r.wallets.map((w, i) => (
+            <div key={i} className={line + ' flex-nowrap'}>
+              <span>
+                {w.account}
+                {w.checkedOn && (
+                  <span className={note + ' block'}>{t('checkedOn', { date: format.day(w.checkedOn) })}</span>
+                )}
+              </span>
+              <b className="min-w-0 text-right wrap-anywhere">{format.amount(w.balance ?? w.amount, w.asset)}</b>
             </div>
           ))}
-        </>
-      )}
-      <h2 className={heading}>{t('wallets')}</h2>
-      <p className={note}>{t('history')}</p>
-      {r.wallets.map((w, i) => (
-        <div key={i} className={line}>
-          <span>
-            {w.account}
-            {w.checkedOn && (
-              <span className={note + ' block'}>{t('checkedOn', { date: formatDay(w.checkedOn, locale) })}</span>
-            )}
-          </span>
-          <b>
-            {w.balance ?? w.amount} {w.asset}
-          </b>
+        </section>
+        <div className="space-y-4 lg:space-y-6">
+          {!!r.categories.length && (
+            <section className={card}>
+              <h2 className={heading + ' !mt-0'}>{t('byCategory')}</h2>
+              {r.categories.map((c) => (
+                <div key={c.category + c.asset} className={line}>
+                  <span>{c.category === '—' ? t('uncategorized') : t(c.category)}</span>
+                  <b>{format.amount(c.amount, c.asset)}</b>
+                </div>
+              ))}
+            </section>
+          )}
+          {(r.estimates.length > 0 || r.unavailable.length > 0) && (
+            <section className={card}>
+              <h2 className={heading + ' !mt-0'}>{t('estimates')}</h2>
+              <p className={note}>{t('basis')}</p>
+              {r.estimates.map((p, i) => (
+                <div key={i} className="border-b border-line py-3 last:border-b-0">
+                  <strong>
+                    {p.account} · {p.asset}
+                  </strong>
+                  <div className="mt-1 flex flex-wrap justify-between gap-x-3">
+                    <span className="text-muted">{t('cost')}</span>
+                    {formatEstimate(p.cost, p.currency, locale)}
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-x-3">
+                    <span className="text-muted">{t('realized')}</span>
+                    <span>
+                      {formatEstimate(p.realized, p.currency, locale, true)}
+                      {p.returnPercent !== null && ` (${formatPercent(p.returnPercent, locale)})`}
+                    </span>
+                  </div>
+                </div>
+              ))}
+              {r.unavailable.map((w, i) => (
+                <p key={i} className="my-2">
+                  {w.account} · {w.asset} — {t('missing')}
+                </p>
+              ))}
+            </section>
+          )}
         </div>
-      ))}
-      {(r.estimates.length > 0 || r.unavailable.length > 0) && (
-        <>
-          <h2 className={heading}>{t('estimates')}</h2>
-          <p className={note}>{t('basis')}</p>
-          {r.estimates.map((p, i) => (
-            <div key={i} className="py-2">
-              <strong>
-                {p.account} · {p.asset}
-              </strong>
-              <div className={line}>
-                <span>{t('cost')}</span>
-                {p.cost} {p.currency}
-              </div>
-              <div className={line}>
-                <span>{t('realized')}</span>
-                {p.realized} {p.currency} {p.returnPercent !== null && `(${formatPercent(p.returnPercent, locale)})`}
-              </div>
-            </div>
-          ))}
-          {r.unavailable.map((w, i) => (
-            <p key={i} className="my-2">
-              {w.account} · {w.asset} — {t('missing')}
-            </p>
-          ))}
-        </>
-      )}
+      </div>
     </>
   );
 }
 
 function Chat({ month }: { month: string }) {
   const t = useTranslations('finance');
+  const format = useFormat();
   const [messages, set] = useState<Message[]>([]);
   const [failed, fail] = useState(false);
   return (
-    <section className="mt-5 space-y-3">
-      <h2 className={heading}>{t('ask')}</h2>
+    <section className={card + ' mt-4 space-y-3 lg:mt-6 print:hidden'}>
+      <h2 className={heading + ' !mt-0'}>{t('ask')}</h2>
       <p className={note}>{t('hint')}</p>
       {messages.map((m, i) => (
         <div key={i}>
-          <p className="ml-auto w-fit rounded-xl bg-[var(--card)] p-3">{m.question}</p>
+          <p className="ml-auto w-fit rounded-xl bg-accent/10 px-3 py-2">{m.question}</p>
           <b>
             {t(m.intent)} ({m.rows.length})
           </b>
           {m.rows.map((v, j) => (
             <p className={line} key={j}>
               {'legs' in v
-                ? v.date + ' ' + (v.description || v.kind) + ' · ' + legs(v)
+                ? format.day(v.date) + ' · ' + (v.description || format.kind(v.kind)) + ' · ' + format.legs(v)
                 : 'label' in v
-                  ? v.label + ' · ' + v.amount + ' ' + v.currency
+                  ? v.label + ' · ' + format.amount(v.amount, v.currency)
                   : 'account' in v
-                    ? v.account + ' · ' + (v.balance ?? v.amount) + ' ' + v.asset
-                    : v.amount + ' ' + v.asset}
+                    ? v.account + ' · ' + format.amount(v.balance ?? v.amount, v.asset)
+                    : format.amount(v.amount, v.asset)}
             </p>
           ))}
         </div>
       ))}
-      {failed && <p role="alert">{t('failed')}</p>}
+      {failed && (
+        <Notice tone="danger" role="alert">
+          {t('failed')}
+        </Notice>
+      )}
       <form
         className="flex items-end gap-2"
-        action={async (form) => {
+        onSubmit={submitForm(async (form) => {
           const question = String(form.get('question'));
           fail(false);
           try {
             const response = await post<Omit<Message, 'question'>>(base + '/report', { month, question });
             set((prev) => [...prev.slice(-4), { question, ...response }]);
+            return true;
           } catch {
             fail(true);
           }
-        }}
+        })}
       >
         <input name="question" required maxLength={250} aria-label={t('ask')} className={input} />
         <button className={button}>{t('send')}</button>
@@ -304,6 +339,8 @@ function monthEnd(month: string) {
 
 export function Finance({ today }: { today: string }) {
   const t = useTranslations('finance');
+  const format = useFormat();
+  useTelegramBack('/');
   const [month, changeMonth] = useState(today.slice(0, 7));
   const [page, go] = useState('report');
   const [r, set] = useState<Report>();
@@ -358,20 +395,16 @@ export function Finance({ today }: { today: string }) {
       </label>
     );
   }
+  const differences = r?.balances.filter((b) => b.status === 'DIFFERENCE').length ?? 0;
+  const toReview = r?.reconciliations.filter((g) => g.status === 'REVIEW').length ?? 0;
   const numberText = (data: FormData, name: string) => String(data.get(name) ?? '0').replace(',', '.');
   return (
     <section className="wrap-anywhere text-sm tabular-nums">
-      <nav className="flex items-center justify-between">
-        <BackLink href="/">PIT-38</BackLink>
-        <Link href="/accounts" className="text-[var(--accent)]">
-          {t('accounts')}
-        </Link>
-      </nav>
-      <div className="my-3 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className={title}>{t('title')}</h1>
         <input
-          className="max-w-full rounded-lg bg-[var(--card)] p-2"
-          aria-label={t('report')}
+          className={input + ' !mt-0 !w-auto max-w-full bg-card'}
+          aria-label={t('month')}
           type="month"
           min="1900-01"
           max="2099-12"
@@ -385,16 +418,19 @@ export function Finance({ today }: { today: string }) {
             }
           }}
         />
-      </div>
-      <nav className="mb-4 grid grid-cols-6 border-b border-[var(--muted)]/30 sm:grid-cols-5">
+      </header>
+      <nav
+        aria-label={t('title')}
+        className="mb-4 grid grid-cols-6 border-b border-line sm:grid-cols-5 lg:mb-6 print:hidden"
+      >
         {['report', 'activity', 'reconcile', 'plans', 'portfolio'].map((key, i) => (
           <button
             key={key}
             aria-pressed={key === page}
             className={
-              'min-h-12 border-b-2 sm:col-span-1 ' +
+              'min-h-12 border-b-2 transition-colors hover:text-accent sm:col-span-1 ' +
               (i < 3 ? 'col-span-2 ' : 'col-span-3 ') +
-              (page === key ? 'border-[var(--accent)] font-semibold text-[var(--accent)]' : 'border-transparent')
+              (page === key ? 'border-accent font-semibold text-accent' : 'border-transparent')
             }
             onClick={() => go(key)}
           >
@@ -407,37 +443,52 @@ export function Finance({ today }: { today: string }) {
           {error}
         </p>
       )}
-      {page === 'portfolio' && <Portfolio month={month} today={today} />}
-      {!r && !error && page !== 'portfolio' && <p>{t('loading')}</p>}
+      {page === 'portfolio' && (
+        <div className={card}>
+          <Portfolio month={month} today={today} />
+        </div>
+      )}
+      {!r && !error && page !== 'portfolio' && <Loading />}
+      {!r && error && page !== 'portfolio' && <LoadError retry={() => reload((n) => n + 1)} />}
       {r && page === 'reconcile' && (
         <>
-          <Balances
-            key={'balances' + month}
-            checks={r.balances}
-            assets={[...new Set(r.wallets.map((w) => w.asset))].sort()}
-            day={[monthEnd(month), today].sort()[0]!}
-            today={today}
-            save={save}
-          />
+          <div className={card}>
+            <Balances
+              key={'balances' + month}
+              checks={r.balances}
+              assets={[...new Set(r.wallets.map((w) => w.asset))].sort()}
+              day={[monthEnd(month), today].sort()[0]!}
+              today={today}
+              save={save}
+            />
+          </div>
           <h2 className={heading}>{t('matches')}</h2>
           <ReconciliationList key={month} report={r} save={save} />
         </>
       )}
-      {r && page === 'report' && r.balances.some((b) => b.status === 'DIFFERENCE') && (
-        <button className={link + ' block'} onClick={() => go('reconcile')}>
-          ⚠ {t('balanceDifferences', { count: r.balances.filter((b) => b.status === 'DIFFERENCE').length })}
-        </button>
-      )}
-      {r && page === 'report' && r.reconciliations.some((g) => g.status === 'REVIEW') && (
-        <button className={link} onClick={() => go('reconcile')}>
-          {t('reviewGroups', { count: r.reconciliations.filter((g) => g.status === 'REVIEW').length })}
-        </button>
+      {r && page === 'report' && differences + toReview > 0 && (
+        <div className="mb-4 print:hidden">
+          <Notice>
+            <div className="flex flex-wrap gap-x-6">
+              {differences > 0 && (
+                <button className={link} onClick={() => go('reconcile')}>
+                  {t('balanceDifferences', { count: differences })}
+                </button>
+              )}
+              {toReview > 0 && (
+                <button className={link} onClick={() => go('reconcile')}>
+                  {t('reviewGroups', { count: toReview })}
+                </button>
+              )}
+            </div>
+          </Notice>
+        </div>
       )}
       {r && page === 'report' && (
         <>
           <Summary report={r} />
           <a
-            className="mt-4 inline-block py-2 font-medium text-[var(--accent)]"
+            className={secondary + ' mt-4 print:hidden'}
             href={base + '/report/' + encodeURIComponent(month) + '/csv'}
             download={'finoryt-' + month + '.csv'}
           >
@@ -447,18 +498,18 @@ export function Finance({ today }: { today: string }) {
         </>
       )}
       {r && page === 'activity' && (
-        <>
+        <div className={card}>
           <p className={note}>{t('rule')}</p>
           {!r.activity.length && <p className="py-4">{t('empty')}</p>}
           {r.activity.slice(0, limit).map((a) => (
-            <details key={a.id} className="border-b border-[var(--muted)]/30 py-3">
-              <summary className="cursor-pointer">
+            <details key={a.id} className="border-b border-line last:border-b-0">
+              <summary className="list-none py-3 transition-colors hover:text-accent [&::-webkit-details-marker]:hidden">
                 <span className={note}>
-                  {a.date} · {a.account} · {a.kind}
+                  {format.day(a.date)} · {a.account} · {format.kind(a.kind)}
                 </span>
                 <div className="mt-1 flex flex-wrap justify-between gap-1">
                   <span>{a.description}</span>
-                  <b>{legs(a)}</b>
+                  <b>{format.legs(a)}</b>
                 </div>
                 {a.excluded && <strong>{t('excluded')}</strong>}
                 {a.link && (
@@ -468,11 +519,11 @@ export function Finance({ today }: { today: string }) {
                 )}
                 {a.conversion && (
                   <p className={note}>
-                    1 {a.conversion.from} ≈ {a.conversion.rate} {a.conversion.to}
+                    1 {a.conversion.from} ≈ {format.number(a.conversion.rate)} {a.conversion.to}
                   </p>
                 )}
-                {a.unusual && <strong className="text-amber-700">{t('unusual')}</strong>}
-                {a.transfer && <p className="mt-1 text-[var(--accent)]">{t('pair' + a.transfer.status)}</p>}
+                {a.unusual && <Badge tone="warn">{t('unusual')}</Badge>}
+                {a.transfer && <p className="mt-1 text-accent">{t('pair' + a.transfer.status)}</p>}
                 {a.category && a.canLabel ? (
                   <p>{t(a.category)}</p>
                 ) : (
@@ -484,7 +535,7 @@ export function Finance({ today }: { today: string }) {
                 )}
               </summary>
               {a.transfer && (
-                <div className="space-y-2 py-2">
+                <div className="space-y-3 py-3">
                   <p className={note}>{t('pairRule')}</p>
                   {a.transfer.truncated && <p>{t('pairMany')}</p>}
                   {a.transfer.candidates.map((c) => {
@@ -492,7 +543,8 @@ export function Finance({ today }: { today: string }) {
                     return (
                       <div key={c.id} className="flex flex-wrap items-center gap-3">
                         <span>
-                          {c.account} · {c.date} · {c.description} · {c.id.slice(-10)} {c.rejected && t('pairRejected')}
+                          {c.account} · {format.day(c.date)} · {c.description} · {c.id.slice(-10)}{' '}
+                          {c.rejected && t('pairRejected')}
                         </span>
                         {a.transfer?.status !== 'CONFIRMED' && (
                           <button className={button} onClick={() => save('/transfers', { ...pair, accepted: true })}>
@@ -512,10 +564,10 @@ export function Finance({ today }: { today: string }) {
               {a.canLabel && (
                 <form
                   key={a.category}
-                  className="flex gap-2 py-3"
-                  action={async (data) => {
+                  className="flex items-end gap-2 py-3"
+                  onSubmit={submitForm(async (data) => {
                     await save('/category', { id: a.id, category: data.get('category') || null });
-                  }}
+                  })}
                 >
                   <select
                     aria-label={t('category')}
@@ -530,7 +582,7 @@ export function Finance({ today }: { today: string }) {
                       </option>
                     ))}
                   </select>
-                  <button className={button}>{t('edit')}</button>
+                  <button className={secondary}>{t('edit')}</button>
                 </form>
               )}
               <button
@@ -555,88 +607,92 @@ export function Finance({ today }: { today: string }) {
               {t('more')}
             </button>
           )}
-        </>
+        </div>
       )}
       {r && page === 'plans' && (
-        <>
-          {r.plans.map((p) => (
-            <article key={p.id} className="border-b border-[var(--muted)]/30 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-1">
-                <strong>
-                  {p.label} · {p.amount} {p.currency}
-                </strong>
-                <button
-                  className={link}
-                  onClick={() => {
-                    if (confirm(t('remove') + ' ' + p.label + '?')) void save('/plans/' + p.id, {}, 'DELETE');
-                  }}
-                >
-                  {t('remove')}
-                </button>
-              </div>
-              <p>{t(p.kind)}</p>
-              {p.kind !== 'SUBSCRIPTION' && (
-                <>
-                  <p>
-                    {t('remaining')} · {p.remaining} {p.currency}
-                  </p>
-                  <form
-                    className="mt-2 flex items-end gap-2"
-                    action={async (data) => {
-                      await save('/plans/' + p.id, { saved: numberText(data, 'saved') });
+        <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
+          <div className={card}>
+            {r.plans.map((p) => (
+              <article key={p.id} className="border-b border-line py-3 first:pt-0 last:border-b-0">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <strong>
+                    {p.label} · {format.amount(p.amount, p.currency)}
+                  </strong>
+                  <button
+                    className={link}
+                    onClick={() => {
+                      if (confirm(t('remove') + ' ' + p.label + '?')) void save('/plans/' + p.id, {}, 'DELETE');
                     }}
                   >
-                    {field('saved', p.saved)}
-                    <button className={button}>{t('save')}</button>
-                  </form>
-                </>
-              )}
-            </article>
-          ))}
-          <h2 className={heading}>{t('add')}</h2>
-          <form
-            className="grid grid-cols-2 items-end gap-3"
-            action={async (data) => {
-              await save(
-                '/plans',
-                {
-                  kind,
-                  label: data.get('label'),
-                  currency: String(data.get('currency')).toUpperCase(),
-                  amount: numberText(data, 'amount'),
-                  saved: numberText(data, 'saved'),
-                },
-                'POST',
-              );
-            }}
-          >
-            <select
-              className={input + ' col-span-2'}
-              aria-label={t('add')}
-              value={kind}
-              onChange={(e) => choose(e.target.value)}
+                    {t('remove')}
+                  </button>
+                </div>
+                <p>{t(p.kind)}</p>
+                {p.kind !== 'SUBSCRIPTION' && (
+                  <>
+                    <p>
+                      {t('remaining')} · {format.amount(p.remaining, p.currency)}
+                    </p>
+                    <form
+                      className="mt-2 flex items-end gap-2"
+                      onSubmit={submitForm(async (data) => {
+                        await save('/plans/' + p.id, { saved: numberText(data, 'saved') });
+                      })}
+                    >
+                      {field('saved', p.saved)}
+                      <button className={secondary}>{t('save')}</button>
+                    </form>
+                  </>
+                )}
+              </article>
+            ))}
+            <h2 className={heading + ' first:mt-0'}>{t('add')}</h2>
+            <form
+              className="grid grid-cols-2 items-end gap-3"
+              onSubmit={submitForm(async (data) => {
+                return save(
+                  '/plans',
+                  {
+                    kind,
+                    label: data.get('label'),
+                    currency: String(data.get('currency')).toUpperCase(),
+                    amount: numberText(data, 'amount'),
+                    saved: numberText(data, 'saved'),
+                  },
+                  'POST',
+                );
+              })}
             >
-              {['GOAL', 'RESERVE', 'SUBSCRIPTION'].map((k) => (
-                <option key={k} value={k}>
-                  {t(k)}
-                </option>
-              ))}
-            </select>
-            {field('label', '', false)}
-            {field('currency', 'PLN', false)}
-            {field('amount')}
-            {kind !== 'SUBSCRIPTION' && field('saved', '0')}
-            <button className={button}>{t('add')}</button>
-          </form>
-          <Scenarios saved={r.scenarios} forecast={r.forecast} scenario={scenario} project={project} save={save} />
-        </>
+              <select
+                className={input + ' col-span-2'}
+                aria-label={t('add')}
+                value={kind}
+                onChange={(e) => choose(e.target.value)}
+              >
+                {['GOAL', 'RESERVE', 'SUBSCRIPTION'].map((k) => (
+                  <option key={k} value={k}>
+                    {t(k)}
+                  </option>
+                ))}
+              </select>
+              {field('label', '', false)}
+              {field('currency', 'PLN', false)}
+              {field('amount')}
+              {kind !== 'SUBSCRIPTION' && field('saved', '0')}
+              <button className={button}>{t('add')}</button>
+            </form>
+          </div>
+          <div className={card}>
+            <Scenarios saved={r.scenarios} forecast={r.forecast} scenario={scenario} project={project} save={save} />
+          </div>
+        </div>
       )}
-      <details className="mt-12 print:hidden">
-        <summary className="cursor-pointer py-3 text-red-600">{t('erase')}</summary>
+      <details className="mt-12 max-w-xl print:hidden">
+        <summary className={summary + ' !text-danger'}>{t('erase')}</summary>
         <p>{t('warning')}</p>
         <form
-          className="space-y-2 py-2"
-          action={async (data) => {
+          className="space-y-3 py-3"
+          onSubmit={submitForm(async (data) => {
             if (!confirm(t('warning'))) return;
             try {
               await del(base + '/me', Object.fromEntries(data));
@@ -644,7 +700,7 @@ export function Finance({ today }: { today: string }) {
             } catch (e) {
               failed(e);
             }
-          }}
+          })}
         >
           <input required className={input} pattern="DELETE" name="confirm" placeholder="DELETE" aria-label="DELETE" />
           <input
@@ -656,7 +712,7 @@ export function Finance({ today }: { today: string }) {
             placeholder={t('password')}
             aria-label={t('password')}
           />
-          <button className={button}>{t('erase')}</button>
+          <button className={danger}>{t('erase')}</button>
         </form>
       </details>
     </section>

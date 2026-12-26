@@ -1,14 +1,19 @@
-import { AuthGate } from '@/components/auth-gate';
 import { Review } from '@/components/review';
+import { taxYear } from '@/lib/tax-year';
 
-export default async function ReviewPage({ searchParams }: { searchParams: Promise<{ year?: string; page?: string }> }) {
-  const now = new Date();
+export default async function ReviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ year?: string; page?: string }>;
+}) {
   const params = await searchParams;
-  const year = Number(params.year) || (now.getUTCMonth() < 4 ? now.getUTCFullYear() - 1 : now.getUTCFullYear());
+  const year = taxYear(params.year);
   const page = Number(params.page);
   return (
-    <AuthGate>
-      <Review key={year} year={year} initialPage={Number.isSafeInteger(page) && page > 0 && page <= 1_000_000 ? page : 1} />
-    </AuthGate>
+    <Review
+      key={year}
+      year={year}
+      initialPage={Number.isSafeInteger(page) && page > 0 && page <= 1_000_000 ? page : 1}
+    />
   );
 }

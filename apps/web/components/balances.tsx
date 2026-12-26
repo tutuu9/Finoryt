@@ -61,7 +61,7 @@ export function Balances({
       {!list.length && <p className="py-3">{t('empty')}</p>}
       <ul>
         {list.slice(0, all ? undefined : FIRST).map((c) => (
-          <li key={c.id} className="border-b border-[var(--muted)]/20 py-2">
+          <li key={c.id} className="border-b border-line py-2">
             <div className="flex justify-between gap-x-3">
               <span>
                 {formatDay(c.date, locale)} · {c.account}{' '}

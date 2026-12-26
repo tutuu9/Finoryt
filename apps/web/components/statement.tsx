@@ -1,9 +1,12 @@
 'use client';
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { ApiError, post } from '@/lib/api';
-import { formatAmount, formatDay } from '@/lib/format';
-import { fileBase64 } from './finance-ui';
+import { post } from '@/lib/api';
+import { formatLegs } from '@/lib/codes';
+import { formatAmount, formatDay, formatNumber } from '@/lib/format';
+import { errorCode, fileBase64 } from './finance-ui';
+import { button, disclosure, Field, input, link, Notice, secondary } from './ui';
+import { useCode } from './use-code';
 
 const headers: Record<string, string> = {
   OKX_EU: 'instId,billId,subType,side,fillPx,fillSz,fee,feeCcy,ts',
@@ -30,11 +33,12 @@ type Preview = {
   }[];
   sample?: { date: string; kind: string; legs: { role: string; quantity: string; asset: string }[] }[];
 };
-const button = 'min-h-10 rounded-md bg-[var(--accent)] px-3 text-[var(--accent-fg)] disabled:opacity-50';
 
 export function Statement({ id, source, refresh }: { id: string; source: string; refresh: () => Promise<unknown> }) {
   const t = useTranslations('finance');
   const locale = useLocale();
+  const code = useCode();
+  const operations = useTranslations('operations');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Preview>();
   const [error, setError] = useState('');
@@ -57,7 +61,8 @@ export function Statement({ id, source, refresh }: { id: string; source: string;
       setResult(next);
       if (!next.token) await refresh();
     } catch (e) {
-      setError(t('failed') + ' ' + (e instanceof ApiError ? e.code : ''));
+      const failure = errorCode(e);
+      setError(t('failed') + (failure ? ' ' + code('error', failure) : ''));
       setResult(undefined);
     } finally {
       setBusy(false);
@@ -65,17 +70,17 @@ export function Statement({ id, source, refresh }: { id: string; source: string;
   }
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer py-3 text-[var(--accent)]">{t('upload')}</summary>
-      <p>{t('limits')}</p>
+      <summary className={disclosure}>{t('upload')}</summary>
+      <p className="text-muted">{t('limits')}</p>
       <details className="mt-2">
-        <summary>{t('template')}</summary>
-        <code className="my-2 block select-all text-xs">
+        <summary className={disclosure}>{t('template')}</summary>
+        <code className="my-2 block rounded-lg bg-fg/6 p-3 text-xs select-all">
           {headers[source === 'TRADING_212' ? 'XTB' : source] ??
             'id,date,description,kind,amount,currency,fee,received,receivedCurrency'}
         </code>
       </details>
       <form
-        className="space-y-2"
+        className="space-y-3 pb-4"
         onSubmit={(e) => {
           e.preventDefault();
           void submit(new FormData(e.currentTarget));
@@ -94,36 +99,38 @@ export function Statement({ id, source, refresh }: { id: string; source: string;
             setError('');
           }}
         />
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid items-end gap-3 sm:grid-cols-2">
           {['MBANK', 'ZEN', 'XTB', 'REVOLUT'].includes(source) && (
-            <label>
-              {t('fallback')}
+            <Field label={t('fallback')}>
               <input
                 name="currency"
-                className="block w-full rounded border p-2"
+                className={input}
                 placeholder="PLN"
                 pattern="[A-Za-z]{3}"
                 disabled={busy}
                 onChange={() => setResult(undefined)}
               />
-            </label>
+            </Field>
           )}
-          <label>
-            {t('offset')}
+          <Field label={t('offset')}>
             <input
               name="offset"
               defaultValue="+00:00"
               required
-              className="block w-full rounded border p-2"
+              className={input}
               pattern="(\+|-)[0-9]{2}:[0-5][0-9]"
               disabled={busy}
               onChange={() => setResult(undefined)}
             />
-          </label>
+          </Field>
         </div>
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <Notice tone="danger" role="alert">
+            {error}
+          </Notice>
+        )}
         {result && (
-          <div role="status">
+          <div role="status" className="rounded-lg bg-fg/4 p-3">
             {result.profile && (
               <p>
                 {result.profile === 'template' ? t('template') : result.profile} · {result.sheet}
@@ -152,7 +159,7 @@ export function Statement({ id, source, refresh }: { id: string; source: string;
             ))}
             {result.sample?.map((e, i) => (
               <p key={i} className="my-1 tabular-nums">
-                {e.date} · {e.kind} · {e.legs.map((l) => [l.role, l.quantity, l.asset].join(' ')).join(' / ')}
+                {formatDay(e.date, locale)} · {code('type', e.kind)} · {formatLegs(e.legs, locale, operations('fee'))}
               </p>
             ))}
           </div>
@@ -161,7 +168,7 @@ export function Statement({ id, source, refresh }: { id: string; source: string;
           {t(result?.token ? 'confirm' : 'preview')}
         </button>
         {result?.token && (
-          <button type="button" className="ml-3" disabled={busy} onClick={() => setResult(undefined)}>
+          <button type="button" className={`${link} ml-4`} disabled={busy} onClick={() => setResult(undefined)}>
             {t('cancel')}
           </button>
         )}
@@ -172,6 +179,7 @@ export function Statement({ id, source, refresh }: { id: string; source: string;
 
 export function Positions({ id, refresh }: { id: string; refresh: () => Promise<unknown> }) {
   const t = useTranslations('finance');
+  const locale = useLocale();
   const [rows, setRows] =
     useState<
       { ticker: string; quantity: string; unrealizedProfitLoss: string; currency: string; currentValue: string }[]
@@ -180,7 +188,7 @@ export function Positions({ id, refresh }: { id: string; refresh: () => Promise<
   const [history, setHistory] = useState<Preview & { nextCursor: string | null; skippedFills: number }>();
   const [busy, loading] = useState(false);
   return (
-    <div>
+    <div className="space-y-2">
       <button
         className={button}
         onClick={async () => {
@@ -196,7 +204,7 @@ export function Positions({ id, refresh }: { id: string; refresh: () => Promise<
         {t('positions')}
       </button>
       <button
-        className={button + ' mt-2'}
+        className={secondary}
         disabled={busy}
         onClick={async () => {
           if (!confirm(t('fillWarning'))) return;
@@ -225,15 +233,20 @@ export function Positions({ id, refresh }: { id: string; refresh: () => Promise<
           {t('skipped', { count: history.skippedFills })}
         </p>
       )}
-      {error && <p role="alert">{t('failed')}</p>}
+      {error && (
+        <Notice tone="danger" role="alert">
+          {t('failed')}
+        </Notice>
+      )}
       {rows && (
         <>
-          <p>{t('snapshot')}</p>
+          <p className="text-xs text-muted">{t('snapshot')}</p>
           {!rows.length
             ? '—'
             : rows.map((r) => (
                 <p key={r.ticker}>
-                  {r.quantity} × {r.ticker} · {r.currentValue} {r.currency} ({r.unrealizedProfitLoss} {r.currency})
+                  {formatNumber(r.quantity, locale)} × {r.ticker} · {formatAmount(r.currentValue, r.currency, locale)} (
+                  {formatAmount(r.unrealizedProfitLoss, r.currency, locale, true)})
                 </p>
               ))}
         </>

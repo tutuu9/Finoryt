@@ -1,41 +1,57 @@
 'use client';
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Blockers } from './blockers';
 import { CarryForward } from './carry-forward';
 import { Completeness } from './completeness';
 import { Pit38Fields } from './pit38-fields';
-import { api, ApiError, post, type Completeness as CompletenessView, type Snapshot } from '@/lib/api';
+import { Badge, button, card, link, LoadError, Loading, note, Notice, secondary, title } from './ui';
+import { YearSwitch } from './year-switch';
+import { api, ApiError, formatPln, post, type Completeness as CompletenessView, type Snapshot } from '@/lib/api';
+import { formatMoment } from '@/lib/format';
 
-export function Summary({ year }: { year: number }) {
+/** The PIT-38 screen: the result on the left, everything that still needs attention on the right. */
+export function Summary({ year, children }: { year: number; children?: ReactNode }) {
   const t = useTranslations('summary');
-  const finance=useTranslations('finance');
   const locale = useLocale();
+  /** undefined = loading, null = never calculated */
   const [snapshot, setSnapshot] = useState<Snapshot | null | undefined>(undefined);
   const [review, setReview] = useState(0);
   /** undefined = loading, null = could not be checked */
   const [completeness, setCompleteness] = useState<CompletenessView | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<'load' | 'calculate'>();
 
   useEffect(() => {
     const request = new AbortController();
     setCompleteness(undefined);
     void api<CompletenessView>(`/api/v1/tax-years/${year}/completeness`, { signal: request.signal }).then(
-      (view) => { if (!request.signal.aborted) setCompleteness(view); },
-      () => { if (!request.signal.aborted) setCompleteness(null); },
+      (view) => {
+        if (!request.signal.aborted) setCompleteness(view);
+      },
+      () => {
+        if (!request.signal.aborted) setCompleteness(null);
+      },
     );
     return () => request.abort();
   }, [year]);
 
   const load = useCallback(async () => {
+    setFailed(undefined);
     try {
-      setSnapshot(await api<Snapshot>(`/api/v1/tax-years/${year}/summary`));
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 404) setSnapshot(null);
-      else throw e;
+      const [saved, queue] = await Promise.all([
+        api<Snapshot>(`/api/v1/tax-years/${year}/summary`).catch((e: unknown) => {
+          if (e instanceof ApiError && e.status === 404) return null;
+          throw e;
+        }),
+        api<{ total: number }>(`/api/v1/review?year=${year}&pageSize=1`),
+      ]);
+      setSnapshot(saved);
+      setReview(queue.total);
+    } catch {
+      setFailed('load');
     }
-    setReview((await api<{ total: number }>(`/api/v1/review?year=${year}&pageSize=1`)).total);
   }, [year]);
 
   useEffect(() => {
@@ -44,52 +60,107 @@ export function Summary({ year }: { year: number }) {
 
   const recalc = async () => {
     setBusy(true);
+    setFailed(undefined);
     try {
       setSnapshot(await post<Snapshot>(`/api/v1/tax-years/${year}/calculate`));
+    } catch {
+      setFailed('calculate');
     } finally {
       setBusy(false);
     }
   };
 
   const r = snapshot?.result;
+  const due = r?.fields?.taxDue;
   return (
-    <section className="space-y-4 wrap-anywhere">
-      <Link className="inline-block py-2 font-medium text-[var(--accent)]" href="/finance">{finance('title')} →</Link>
-      <h1 className="text-xl font-semibold">{t('title', { year })}</h1>
-      {snapshot === undefined ? null : !snapshot || !r ? (
-        <p className="text-[var(--muted)]">{t('none')}</p>
-      ) : (
-        <>
-          <p className={snapshot.status === 'FINAL' ? 'text-green-600' : 'text-amber-600'}>{snapshot.status === 'FINAL' ? t('final') : t('preliminary')}</p>
-          {snapshot.stale && <p className="text-amber-600">{t('stale')}</p>}
-          {completeness === null && <p role="alert" className="text-amber-600">{t('completenessUnknown')}</p>}
-          {completeness?.sourcesComplete === false && <p className="text-amber-600">{t('dataMissing')}</p>}
-          {r.fields ? <Pit38Fields key={snapshot.id} result={r} fields={r.fields} /> : <p className="text-[var(--muted)]">{t('unavailable')}</p>}
-          {r.blockers.length > 0 && <Blockers year={year} blockers={r.blockers} />}
-          {(r.warnings ?? []).length > 0 && (
-            <ul className="rounded-xl bg-[var(--card)] p-3 text-sm text-amber-600">{r.warnings!.map((w, i) => <li key={i}>{w.code === 'CARRY_FORWARD_DISCREPANCY' ? t('carryDiscrepancy') : w.message}</li>)}</ul>
-          )}
-          <p className="text-xs text-[var(--muted)]">{t('calculated', { date: new Date(snapshot.createdAt).toLocaleString(locale) })}</p>
-        </>
-      )}
-      {completeness && <Completeness year={year} view={completeness} />}
-      <CarryForward year={year} onChange={() => void load()} />
-      <div className="flex items-center justify-between rounded-xl bg-[var(--card)] p-3">
-        <span>{t('review', { count: review })}</span>
-        {review > 0 && <Link href={`/review?year=${year}`} className="text-[var(--accent)]">{t('openReview')} →</Link>}
-      </div>
-      <Link href={`/operations?year=${year}`} className="block rounded-xl bg-[var(--card)] p-3 text-[var(--accent)]">{t('operations')}</Link>
-      <Link href={`/accounts?year=${year}`} className="block rounded-xl bg-[var(--card)] p-3 text-[var(--accent)]">{t('accounts')}</Link>
-      {snapshot?.id && (
-        <div className="flex gap-3 rounded-xl bg-[var(--card)] p-3 text-sm">
-          <span>{t('export')}:</span>
-          <a href={`/api/v1/snapshots/${snapshot.id}/export?kind=summary`} className="text-[var(--accent)]">{t('exportSummary')}</a>
-          <a href={`/api/v1/snapshots/${snapshot.id}/export?kind=detail`} className="text-[var(--accent)]">{t('exportDetail')}</a>
+    <section className="wrap-anywhere">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-x-4">
+        <h1 className={title}>{t('title', { year })}</h1>
+        <YearSwitch year={year} path="/" />
+      </header>
+      {failed === 'load' && <LoadError retry={() => void load()} />}
+      {failed === 'calculate' && (
+        <div className="mb-4">
+          <Notice tone="danger" role="alert">
+            {t('calculateFailed')}
+          </Notice>
         </div>
       )}
-      <button onClick={recalc} disabled={busy} className="w-full rounded-md bg-[var(--accent)] p-2 text-[var(--accent-fg)] disabled:opacity-50">
-        {t('recalculate')}
-      </button>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-6">
+        <div className="min-w-0 space-y-4">
+          {snapshot === undefined && !failed && <Loading />}
+          {snapshot === null && (
+            <div className={`${card} space-y-3`}>
+              <p className="text-lg font-semibold">{t('none')}</p>
+              <p className="text-sm text-muted">{t('start')}</p>
+              <div className="flex flex-wrap gap-3">
+                <button onClick={recalc} disabled={busy} className={button}>
+                  {t('recalculate')}
+                </button>
+                <Link href={`/accounts?year=${year}`} className={secondary}>
+                  {t('addData')}
+                </Link>
+              </div>
+            </div>
+          )}
+          {snapshot && r && (
+            <>
+              <div className={card}>
+                <Badge tone={snapshot.status === 'FINAL' ? 'ok' : 'warn'}>
+                  {snapshot.status === 'FINAL' ? t('final') : t('preliminary')}
+                </Badge>
+                <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+                  {due !== undefined && (
+                    <div>
+                      <p className="text-sm text-muted">{t('due')}</p>
+                      <p className="text-4xl font-semibold tracking-tight tabular-nums">{formatPln(due, locale)}</p>
+                    </div>
+                  )}
+                  <button onClick={recalc} disabled={busy} className={button}>
+                    {t('recalculate')}
+                  </button>
+                </div>
+                <p className={`${note} mt-3`}>{t('calculated', { date: formatMoment(snapshot.createdAt, locale) })}</p>
+              </div>
+              {snapshot.stale && <Notice>{t('stale')}</Notice>}
+              {completeness?.sourcesComplete === false && <Notice>{t('dataMissing')}</Notice>}
+              {(r.warnings ?? []).map((w, i) => (
+                <Notice key={i}>{w.code === 'CARRY_FORWARD_DISCREPANCY' ? t('carryDiscrepancy') : w.message}</Notice>
+              ))}
+              {r.fields ? (
+                <Pit38Fields key={snapshot.id} result={r} fields={r.fields} />
+              ) : (
+                <p className="text-muted">{t('unavailable')}</p>
+              )}
+              <div className="flex flex-wrap items-center gap-x-4 text-sm">
+                <span className="text-muted">{t('export')}</span>
+                {(['summary', 'detail'] as const).map((kind) => (
+                  <a key={kind} href={`/api/v1/snapshots/${snapshot.id}/export?kind=${kind}`} className={link}>
+                    {t(kind === 'summary' ? 'exportSummary' : 'exportDetail')}
+                  </a>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+        <div className="min-w-0 space-y-4">
+          {completeness === null && <Notice role="alert">{t('completenessUnknown')}</Notice>}
+          <div className={`${card} divide-y divide-line !py-1`}>
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 text-sm font-medium">
+              <span>{t('review', { count: review })}</span>
+              {review > 0 && (
+                <Link href={`/review?year=${year}`} className={link}>
+                  {t('openReview')} →
+                </Link>
+              )}
+            </div>
+            {r && r.blockers.length > 0 && <Blockers year={year} blockers={r.blockers} />}
+            {completeness && <Completeness year={year} view={completeness} />}
+            <CarryForward year={year} onChange={() => void load()} />
+          </div>
+          {children}
+        </div>
+      </div>
     </section>
   );
 }

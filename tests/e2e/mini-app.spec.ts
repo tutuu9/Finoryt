@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import en from '../../apps/web/messages/en.json' with { type: 'json' };
 import pl from '../../apps/web/messages/pl.json' with { type: 'json' };
+import { formatDay } from '../../apps/web/lib/format.js';
 
 test('navigates a long review queue in a narrow Telegram viewport', async ({ page, baseURL }, testInfo) => {
   const messages = testInfo.project.name === 'pl' ? pl : en;
@@ -70,7 +71,7 @@ test('navigates a long review queue in a narrow Telegram viewport', async ({ pag
   await next.click();
   await next.click();
   const last = page.getByRole('article').filter({ hasText: 'Synthetic 101' });
-  await expect(last).toContainText('2025-01-01');
+  await expect(last).toContainText(formatDay('2025-01-01', testInfo.project.name));
   await last.getByRole('combobox', { name: messages.review.kind }).selectOption('FIAT_EXCHANGE');
   await last.getByPlaceholder(messages.review.reason).fill('Synthetic FX');
   await last.getByRole('button', { name: messages.review.save, exact: true }).click();

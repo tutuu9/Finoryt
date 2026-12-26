@@ -6,8 +6,9 @@
  */
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ApiError, api, post } from '@/lib/api';
+import { ApiError, api, post, SESSION_ENDED } from '@/lib/api';
 import { MIN_PASSWORD_LENGTH, readSetupForm, setupErrorKey } from '@/lib/setup';
+import { button, card, Field, input, Loading, Notice, submitForm, title } from './ui';
 
 type TelegramWebApp = {
   initData: string;
@@ -27,13 +28,15 @@ declare global {
   }
 }
 
-export function AuthGate({ children }: { children: React.ReactNode }) {
+type State = 'checking' | 'in' | 'out' | 'setup';
+
+export function useSession() {
   const t = useTranslations('login');
-  const [state, setState] = useState<'checking' | 'in' | 'out' | 'setup'>('checking');
+  const [state, setState] = useState<State>('checking');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    (async () => {
+    const signIn = async () => {
       const tg = window.Telegram?.WebApp;
       if (tg?.initData) {
         document.documentElement.dataset.telegram = '1';
@@ -61,35 +64,65 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         /* older API or network error: fall back to the sign-in form */
       }
       setState('out');
-    })();
+    };
+    // Several requests can be refused at the same moment: one new sign-in is enough for all of them.
+    let checking = false;
+    const check = () => {
+      if (checking) return;
+      checking = true;
+      void signIn().finally(() => {
+        checking = false;
+      });
+    };
+    check();
+    window.addEventListener(SESSION_ENDED, check);
+    return () => window.removeEventListener(SESSION_ENDED, check);
   }, [t]);
 
-  if (state === 'checking') return null;
-  if (state === 'in') return <>{children}</>;
-  if (state === 'setup') return <SetupForm onDone={() => setState('in')} onAlreadyDone={() => setState('out')} />;
+  return { state, setState, error };
+}
 
-  const submit = async (form: FormData) => {
+/** The screen shown instead of the page until someone signs in. */
+export function AuthScreen({ state, setState, error }: ReturnType<typeof useSession>) {
+  if (state === 'checking') return <Loading />;
+  if (state === 'setup') return <SetupForm onDone={() => setState('in')} onAlreadyDone={() => setState('out')} />;
+  return <SignInForm initialError={error} onDone={() => setState('in')} />;
+}
+
+const form = `${card} mx-auto mt-4 max-w-md space-y-4 sm:mt-12`;
+
+function SignInForm({ initialError, onDone }: { initialError: string | null; onDone(): void }) {
+  const t = useTranslations('login');
+  const [error, setError] = useState(initialError);
+
+  const submit = async (data: FormData) => {
     setError(null);
     try {
-      await post('/api/auth/sign-in/email', { email: form.get('email'), password: form.get('password') });
-      setState('in');
-    } catch {
-      setError(t('failed'));
+      await post('/api/auth/sign-in/email', { email: data.get('email'), password: data.get('password') });
+      onDone();
+    } catch (e) {
+      setError(t(e instanceof ApiError && e.status === 429 ? 'tooMany' : 'failed'));
     }
   };
 
   return (
-    <form action={submit} className="mt-10 space-y-3 rounded-xl bg-[var(--card)] p-5">
-      <h1 className="text-lg font-semibold">{t('title')}</h1>
-      <input name="email" type="email" required autoComplete="username" placeholder={t('email')} className="w-full rounded-md border border-[var(--muted)]/30 bg-transparent p-2" />
-      <input name="password" type="password" required autoComplete="current-password" placeholder={t('password')} className="w-full rounded-md border border-[var(--muted)]/30 bg-transparent p-2" />
-      {error && <p className="text-sm text-red-500">{error}</p>}
-      <button className="w-full rounded-md bg-[var(--accent)] p-2 text-[var(--accent-fg)]">{t('submit')}</button>
+    <form onSubmit={submitForm(submit)} className={form}>
+      <h1 className={title}>{t('title')}</h1>
+      <Field label={t('email')}>
+        <input name="email" type="email" required autoComplete="username" className={input} />
+      </Field>
+      <Field label={t('password')}>
+        <input name="password" type="password" required autoComplete="current-password" className={input} />
+      </Field>
+      {error && (
+        <Notice tone="danger" role="alert">
+          {error}
+        </Notice>
+      )}
+      <button className={`${button} w-full`}>{t('submit')}</button>
     </form>
   );
 }
-
-const inputClass = 'w-full rounded-md border border-[var(--muted)]/30 bg-transparent p-2';
 
 function SetupForm({ onDone, onAlreadyDone }: { onDone: () => void; onAlreadyDone: () => void }) {
   const t = useTranslations('setup');
@@ -115,16 +148,35 @@ function SetupForm({ onDone, onAlreadyDone }: { onDone: () => void; onAlreadyDon
   };
 
   return (
-    <form action={submit} className="mt-10 space-y-3 rounded-xl bg-[var(--card)] p-5">
-      <h1 className="text-lg font-semibold">{t('title')}</h1>
+    <form onSubmit={submitForm(submit)} className={form}>
+      <h1 className={title}>{t('title')}</h1>
       <p className="text-sm">{t('intro')}</p>
-      <code className="block overflow-x-auto rounded bg-[var(--muted)]/10 p-2 text-xs">{t('tokenCommand')}</code>
-      <input name="token" required autoComplete="off" spellCheck={false} placeholder={t('token')} className={inputClass} />
-      <input name="name" required autoComplete="name" placeholder={t('name')} className={inputClass} />
-      <input name="email" type="email" required autoComplete="username" placeholder={t('email')} className={inputClass} />
-      <input name="password" type="password" required minLength={MIN_PASSWORD_LENGTH} autoComplete="new-password" placeholder={t('password')} className={inputClass} />
-      {error && <p className="text-sm text-red-500">{error}</p>}
-      <button className="w-full rounded-md bg-[var(--accent)] p-2 text-[var(--accent-fg)]">{t('submit')}</button>
+      <code className="block overflow-x-auto rounded-lg bg-fg/6 p-3 text-xs">{t('tokenCommand')}</code>
+      <Field label={t('token')}>
+        <input name="token" required autoComplete="off" spellCheck={false} className={input} />
+      </Field>
+      <Field label={t('name')}>
+        <input name="name" required autoComplete="name" className={input} />
+      </Field>
+      <Field label={t('email')}>
+        <input name="email" type="email" required autoComplete="username" className={input} />
+      </Field>
+      <Field label={t('password')}>
+        <input
+          name="password"
+          type="password"
+          required
+          minLength={MIN_PASSWORD_LENGTH}
+          autoComplete="new-password"
+          className={input}
+        />
+      </Field>
+      {error && (
+        <Notice tone="danger" role="alert">
+          {error}
+        </Notice>
+      )}
+      <button className={`${button} w-full`}>{t('submit')}</button>
     </form>
   );
 }

@@ -2,6 +2,8 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { post, type EventDetail } from '@/lib/api';
+import { button, input, link, Notice } from './ui';
+import { useCode } from './use-code';
 
 const kinds = [
   'VC_BUY',
@@ -16,11 +18,10 @@ const kinds = [
 ] as const;
 const lineKinds = ['VC_ACQUISITION_COST', 'VC_DISPOSAL_REVENUE', 'VC_DISPOSAL_COST'] as const;
 const needsAmount = new Set(['VC_BUY', 'VC_SELL', 'VC_PAYMENT', 'MANUAL_ADJUSTMENT']);
-const input = 'min-h-11 w-full min-w-0 rounded-md border border-[var(--muted)]/50 bg-[var(--bg)] px-2';
 
 export function Decision({ id, onDone }: { id: string; onDone(updated: EventDetail): void }) {
   const t = useTranslations('review');
-  const lineLabel = useTranslations('summary.entryKind');
+  const code = useCode();
   const [kind, setKind] = useState('');
   const [rows, setRows] = useState([0]);
   const [busy, setBusy] = useState(false);
@@ -73,13 +74,13 @@ export function Decision({ id, onDone }: { id: string; onDone(updated: EventDeta
             </option>
             {kinds.map((k) => (
               <option key={k} value={k}>
-                {t(`kinds.${k}`)}
+                {code('kind', k)}
               </option>
             ))}
           </select>
         </label>
         {needsAmount.has(kind) && (
-          <div key={kind} className="divide-y divide-[var(--muted)]/30">
+          <div key={kind} className="divide-y divide-line">
             {rows.map((row, index) => (
               <div key={row} className="grid grid-cols-3 gap-2 py-2">
                 <label className="col-span-3 grid gap-1">
@@ -91,7 +92,7 @@ export function Decision({ id, onDone }: { id: string; onDone(updated: EventDeta
                   >
                     {lineKinds.map((k) => (
                       <option key={k} value={k}>
-                        {lineLabel(k)}
+                        {code('amount', k)}
                       </option>
                     ))}
                   </select>
@@ -117,7 +118,7 @@ export function Decision({ id, onDone }: { id: string; onDone(updated: EventDeta
                 {rows.length > 1 && (
                   <button
                     type="button"
-                    className="col-span-3 min-h-11 justify-self-end text-[var(--accent)]"
+                    className={`col-span-3 justify-self-end ${link}`}
                     onClick={() => setRows(rows.filter((r) => r !== row))}
                   >
                     {t('removeLine', { number: index + 1 })}
@@ -126,11 +127,7 @@ export function Decision({ id, onDone }: { id: string; onDone(updated: EventDeta
               </div>
             ))}
             {rows.length < 20 && (
-              <button
-                type="button"
-                className="min-h-11 text-[var(--accent)]"
-                onClick={() => setRows([...rows, Math.max(...rows) + 1])}
-              >
+              <button type="button" className={link} onClick={() => setRows([...rows, Math.max(...rows) + 1])}>
                 + {t('addLine')}
               </button>
             )}
@@ -145,14 +142,14 @@ export function Decision({ id, onDone }: { id: string; onDone(updated: EventDeta
           placeholder={t('reason')}
           className={input}
         />
-        <button className="min-h-11 rounded-md bg-[var(--accent)] px-4 font-medium text-[var(--accent-fg)] disabled:opacity-50">
-          {t('save')}
-        </button>
+        <button className={button}>{t('save')}</button>
       </fieldset>
       {error && (
-        <p role="alert" className="mt-2 text-red-600">
-          {t('failed')}
-        </p>
+        <div className="mt-3">
+          <Notice tone="danger" role="alert">
+            {t('failed')}
+          </Notice>
+        </div>
       )}
     </form>
   );

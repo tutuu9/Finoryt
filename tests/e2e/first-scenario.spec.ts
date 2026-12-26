@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import en from '../../apps/web/messages/en.json' with { type: 'json' };
 import pl from '../../apps/web/messages/pl.json' with { type: 'json' };
-import { formatDay, formatMoney, formatPercent } from '../../apps/web/lib/format.js';
+import { formatAmount, formatDay, formatMoney, formatNumber, formatPercent } from '../../apps/web/lib/format.js';
 import { Dec } from '../../packages/shared/src/decimal.js';
 
 const year = 2025;
@@ -130,6 +130,9 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
   expect(configuredLocale).toMatch(/^(pl|en)(-|$)/);
   const language = configuredLocale?.startsWith('pl') ? 'pl' : 'en';
   const messages = language === 'pl' ? pl : en;
+  const { codes } = messages;
+  const amount = (value: string, asset = 'PLN') => formatAmount(value, asset, language);
+  const unrecognized = codes.type.UNKNOWN + ' · P2P';
   const fieldLabels = page.locator('dt, details[id^="pit38-field-"] > summary');
   const token = process.env.FINORYT_E2E_SETUP_TOKEN;
   if (!baseURL || !token) throw new Error('Run this scenario with the Compose E2E runner and a fresh setup token.');
@@ -141,11 +144,11 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     expect(response?.ok()).toBe(true);
     await expect(page.locator('html')).toHaveAttribute('lang', language);
     await expect(page.getByRole('heading', { name: messages.setup.title })).toBeVisible();
-    await page.getByPlaceholder(messages.setup.token).fill(token);
-    await page.getByPlaceholder(messages.setup.name, { exact: true }).fill('Synthetic Owner');
-    await page.getByPlaceholder(messages.setup.email).fill('finoryt-e2e-owner@example.test');
-    await page.getByPlaceholder(messages.setup.password).fill('synthetic-only-owner-password');
-    const form = page.locator('form').filter({ has: page.getByPlaceholder(messages.setup.token) });
+    await page.getByLabel(messages.setup.token, { exact: true }).fill(token);
+    await page.getByLabel(messages.setup.name, { exact: true }).fill('Synthetic Owner');
+    await page.getByLabel(messages.setup.email, { exact: true }).fill('finoryt-e2e-owner@example.test');
+    await page.getByLabel(messages.setup.password, { exact: true }).fill('synthetic-only-owner-password');
+    const form = page.locator('form').filter({ has: page.getByLabel(messages.setup.token, { exact: true }) });
     const invalid = await form.locator('input:invalid').evaluateAll((fields) =>
       fields.map((field) => field.getAttribute('name')),
     );
@@ -175,10 +178,10 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
   });
 
   await test.step('verify a read-only key and sync the account twice', async () => {
-    await page.getByRole('link', { name: messages.summary.accounts, exact: true }).click();
+    await page.getByRole('link', { name: messages.nav.accounts, exact: true }).click();
     await expect(page.getByRole('heading', { name: messages.accounts.title })).toBeVisible();
     await page.locator('select[name="source"]').selectOption('OKX_EU');
-    await page.getByPlaceholder(messages.accounts.label).fill(accountLabel);
+    await page.getByLabel(messages.accounts.label, { exact: true }).fill(accountLabel);
     const [created] = await Promise.all([
       page.waitForResponse(
         (response) => new URL(response.url()).pathname === api + '/accounts' && response.request().method() === 'POST',
@@ -188,9 +191,9 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     expect(created.status()).toBe(201);
     const { id } = (await created.json()) as { id: string };
     const account = page.getByRole('article').filter({ hasText: accountLabel });
-    await account.getByPlaceholder('API key').fill('synthetic-first-scenario-key');
-    await account.getByPlaceholder('API secret').fill('synthetic-first-scenario-secret');
-    await account.getByPlaceholder('Passphrase').fill('synthetic-first-scenario-passphrase');
+    await account.getByLabel('API key').fill('synthetic-first-scenario-key');
+    await account.getByLabel('API secret').fill('synthetic-first-scenario-secret');
+    await account.getByLabel('Passphrase').fill('synthetic-first-scenario-passphrase');
     await account.getByRole('button', { name: messages.accounts.saveKeys }).click();
     await expect(account.getByText(messages.accounts.readOnlyVerified, { exact: false })).toBeVisible();
 
@@ -202,6 +205,9 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     await expect(autoSync).toBeChecked();
 
     const syncButton = account.getByRole('button', { name: messages.accounts.sync, exact: true });
+    const lastRun = account.getByRole('listitem').first();
+    const run = (status: keyof typeof codes.run, added: number) =>
+      codes.run[status] + ' · ' + messages.accounts.added.replace('{count}', String(added));
     const first = await sync(page, syncButton, id, 'PARTIAL');
     expect(first.stats).toMatchObject({
       rawFetched: 6,
@@ -211,7 +217,7 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
       needsReview: 1,
     });
     expect(first.stats.issues).toEqual({ 'spot-fills: missing fillSz': 1 });
-    await expect(account.getByText(/PARTIAL.*\+6/)).toBeVisible();
+    await expect(lastRun).toContainText(run('PARTIAL', 6));
 
     const second = await sync(page, syncButton, id, 'SUCCEEDED');
     expect(second.stats).toMatchObject({
@@ -221,11 +227,11 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
       eventsInserted: 0,
       eventsExisting: 1,
     });
-    await expect(account.getByText(/SUCCEEDED.*\+0/)).toBeVisible();
+    await expect(lastRun).toContainText(run('SUCCEEDED', 0));
     await account.getByText(messages.accounts.coverage, { exact: true }).click();
     const fills = account.getByRole('listitem').filter({ hasText: 'spot-fills' });
     await expect(fills).toContainText(messages.accounts.records.replace('{count}', '3'));
-    await expect(fills).toContainText(new Date('2025-03-10T10:00:00Z').toLocaleDateString(language, { timeZone: 'Europe/Warsaw' }));
+    await expect(fills).toContainText(formatDay('2025-03-10', language));
   });
 
   await test.step('calculate a preliminary report and inspect normalized source records', async () => {
@@ -245,10 +251,10 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     await expect(page.getByText(messages.blockers.reason.NEEDS_REVIEW.replace('{count}', '1'), { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: messages.blockers.openReview, exact: true })).toHaveAttribute('href', '/review?year=' + year);
     await page.getByRole('link', { name: messages.summary.openOperation, exact: true }).click();
-    await expect(page.getByRole('heading', { name: /UNKNOWN · P2P/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: unrecognized })).toBeVisible();
     await page.goto(home);
 
-    await page.getByRole('link', { name: messages.summary.operations, exact: true }).click();
+    await page.getByRole('link', { name: messages.nav.operations, exact: true }).click();
     await expect(
       page.getByRole('heading', { name: messages.operations.title.replace('{year}', String(year)) }),
     ).toBeVisible();
@@ -259,20 +265,20 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     await expect(page.getByText(messages.operations.count.replace('{count}', '0'), { exact: true })).toBeVisible();
     await type.selectOption('TRADE');
     await expect(page.getByText(messages.operations.count.replace('{count}', '2'), { exact: true })).toBeVisible();
-    await page.getByRole('link').filter({ hasText: 'VC_BUY (AUTO)' }).click();
+    await page.getByRole('link').filter({ hasText: codes.kind.VC_BUY }).click();
     await page.getByText(messages.detail.raw + ' (1)', { exact: true }).click();
     await expect(page.getByText('spot-fills · synthetic-buy', { exact: false })).toBeVisible();
     await expect(page.getByText(/20250307\/A\/NBP\/SYN, 2025-03-07/).first()).toBeVisible();
 
     await page.getByRole('link', { name: '← ' + messages.detail.back, exact: true }).click();
-    await page.getByRole('link').filter({ hasText: 'VC_SELL (AUTO)' }).click();
+    await page.getByRole('link').filter({ hasText: codes.kind.VC_SELL }).click();
     await page.getByText(messages.detail.raw + ' (1)', { exact: true }).click();
     await expect(page.getByText('spot-fills · synthetic-sell', { exact: false })).toBeVisible();
     await expect(page.getByText(/20250310\/A\/NBP\/SYN, 2025-03-10/).first()).toBeVisible();
 
     await page.getByRole('link', { name: '← ' + messages.detail.back, exact: true }).click();
-    await page.getByRole('link').filter({ hasText: 'OWN_TRANSFER (AUTO)' }).click();
-    await expect(page.getByRole('heading', { name: /TRANSFER_IN/ })).toBeVisible();
+    await page.getByRole('link').filter({ hasText: codes.kind.OWN_TRANSFER }).click();
+    await expect(page.getByRole('heading', { name: codes.type.TRANSFER_IN })).toBeVisible();
     await page.getByText(messages.detail.raw + ' (1)', { exact: true }).click();
     await expect(page.getByText('deposits · synthetic-deposit', { exact: false })).toBeVisible();
     await expect(page.getByText(messages.detail.noConversion, { exact: true })).toBeVisible();
@@ -282,7 +288,7 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     await page.goto(home);
     await page.getByRole('link', { name: messages.summary.openReview + ' →', exact: true }).click();
     await expect(page.getByRole('heading', { name: messages.review.title })).toBeVisible();
-    const review = page.getByRole('article').filter({ hasText: 'UNKNOWN · P2P' });
+    const review = page.getByRole('article').filter({ hasText: unrecognized });
     const detailUrl = await review
       .getByRole('link', { name: messages.review.details + ' →', exact: true })
       .getAttribute('href');
@@ -295,7 +301,9 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     await expect(page.getByText(messages.review.empty, { exact: true })).toBeVisible();
 
     await page.goto(detailUrl);
-    await expect(page.getByText('MANUAL_ADJUSTMENT (MANUAL)', { exact: true })).toBeVisible();
+    const decided = page.getByRole('listitem').filter({ hasText: messages.detail.current });
+    await expect(decided).toContainText(codes.kind.MANUAL_ADJUSTMENT);
+    await expect(decided).toContainText(codes.status.MANUAL);
     await expect(page.getByText(messages.detail.superseded, { exact: true })).toBeVisible();
     await expect(page.getByText(reviewReason, { exact: false })).toBeVisible();
     await page.getByText(messages.detail.raw + ' (1)', { exact: true }).click();
@@ -355,7 +363,9 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     await decision.getByRole('button', { name: messages.review.save, exact: true }).click();
     await expect(page.getByText(messages.review.saved, { exact: true })).toBeVisible();
     await expect(page.getByText(messages.detail.superseded, { exact: true })).toHaveCount(2);
-    await expect(page.getByText('VC_ACQUISITION_COST 18.25 PLN · VC_DISPOSAL_COST 1.75 PLN')).toBeVisible();
+    const current = page.getByRole('listitem').filter({ hasText: messages.detail.current });
+    await expect(current).toContainText(codes.amount.VC_ACQUISITION_COST + amount('18.25'));
+    await expect(current).toContainText(codes.amount.VC_DISPOSAL_COST + amount('1.75'));
     await page.goto(home);
     await expect(page.getByText(messages.summary.stale, { exact: true })).toBeVisible();
     expect((await calculate(page, messages.summary.recalculate)).result.fields).toEqual(finalFields);
@@ -365,9 +375,9 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     await page.goto('/operations/new');
     await expect(page.getByRole('heading', { name: messages.manual.title })).toBeVisible();
     await page.getByLabel(messages.manual.date).fill('2026-03-10T12:00');
-    await page.getByPlaceholder(messages.manual.amount).fill('10.00');
+    await page.getByLabel(messages.manual.amount, { exact: true }).fill('10.00');
     await page.getByLabel(messages.manual.currency).fill('USD');
-    await page.getByPlaceholder(messages.manual.reason).fill('Synthetic cost with no USD exchange rate.');
+    await page.getByLabel(messages.manual.reason, { exact: true }).fill('Synthetic cost with no USD exchange rate.');
     await page.getByRole('button', { name: messages.manual.save, exact: true }).click();
     await expect(page).toHaveURL(/\/operations\/detail\?id=/);
 
@@ -394,7 +404,7 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     const t = messages.finance;
     await page.goto('/accounts');
     await page.locator('select[name="source"]').selectOption('MBANK');
-    await page.getByPlaceholder(messages.accounts.label).fill('Test bank');
+    await page.getByLabel(messages.accounts.label, { exact: true }).fill('Test bank');
     await page.getByRole('button', { name: messages.accounts.add, exact: true }).click();
     const card = page.getByRole('article').filter({ hasText: 'Test bank' });
     await card.getByText(t.upload, { exact: true }).click();
@@ -403,20 +413,20 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     await card.getByRole('button', { name: t.confirm }).click();
     await expect(card.getByRole('status')).toContainText(t.done);
     await page.locator('select[name="source"]').selectOption('TRADING_212');
-    await page.getByPlaceholder(messages.accounts.label).fill('Test broker');
+    await page.getByLabel(messages.accounts.label, { exact: true }).fill('Test broker');
     await page.getByRole('button', { name: messages.accounts.add, exact: true }).click();
     const broker = page.getByRole('article').filter({ hasText: 'Test broker' });
-    await broker.getByPlaceholder('API key').fill('synthetic-read-key');
-    await broker.getByPlaceholder('API secret').fill('synthetic-read-secret');
+    await broker.getByLabel('API key').fill('synthetic-read-key');
+    await broker.getByLabel('API secret').fill('synthetic-read-secret');
     await broker.getByRole('button', { name: messages.accounts.saveKeys }).click();
     await broker.getByRole('button', { name: t.positions }).click();
-    await expect(broker.getByText(/0.5 × SYNTH/)).toBeVisible();
+    await expect(broker.getByText(formatNumber('0.5', language) + ' × SYNTH')).toBeVisible();
     page.once('dialog', (d) => d.accept());
     await broker.getByRole('button', { name: t.fills }).click();
     await expect(broker.getByRole('status')).toContainText(t.skipped.replace('{count}', '0'));
     for(const source of ['REVOLUT','ZEN']){
       await page.locator('select[name="source"]').selectOption(source);
-      await page.getByPlaceholder(messages.accounts.label).fill('Import '+source);
+      await page.getByLabel(messages.accounts.label, { exact: true }).fill('Import '+source);
       await page.getByRole('button',{name:messages.accounts.add,exact:true}).click();
       const item=page.getByRole('article').filter({hasText:'Import '+source});
       await item.getByText(t.upload,{exact:true}).click();
@@ -434,8 +444,8 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     }
     await page.goto('/finance');
     await page.locator('input[type=month]').fill('2026-03');
-    await expect(page.getByText('2011 PLN', { exact: true }).first()).toBeVisible();
-    await expect(page.getByText('0.5 ETF:SYNTH', { exact: true })).toBeVisible();
+    await expect(page.getByText(amount('2011'), { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(amount('0.5', 'ETF:SYNTH'), { exact: true })).toBeVisible();
     await page.locator('input[name=question]').fill(t.expenses);
     await page.getByRole('button', { name: t.send, exact: true }).click();
     await expect(page.getByText(t.expenses+' (2)', { exact: true })).toBeVisible();
@@ -455,7 +465,7 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     await page.getByRole('button',{name:t.reconcile,exact:true}).click();
     const group=(name:string)=>page.getByRole('article').filter({hasText:name});
     const dup=group(t.groupDUPLICATE), split=group(t.groupSPLIT);
-    await expect(group(t.groupFX)).toContainText('3.85 PLN');
+    await expect(group(t.groupFX)).toContainText(formatNumber('3.85', language) + ' PLN');
     await dup.getByRole('button',{name:t.keep}).first().click();
     await expect(dup).toContainText(t.excluded);
     await split.getByRole('button',{name:t.groupYes}).click();

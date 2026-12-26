@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { api, post } from '@/lib/api';
 import { formatDay, formatMoney, formatNumber, formatPercent } from '@/lib/format';
+import { Loading } from './ui';
 import { base, button, errorCode, heading, input, line, link, note, notice, summary } from './finance-ui';
 import { Prices, removePrice, type PriceSource } from './prices';
 import { ValueChart, type ChartPoint } from './value-chart';
@@ -140,7 +141,7 @@ export function Portfolio({ month, today }: { month: string; today: string }) {
           {t('failed')}
         </p>
       )}
-      {!view && loading && <p className="my-3">{t('loading')}</p>}
+      {!view && loading && <Loading />}
       {view && (
         <div className={loading ? 'opacity-60 transition-opacity' : 'transition-opacity'} aria-busy={loading}>
           {!view.ratesAvailable && (
@@ -185,8 +186,8 @@ function Details({ report: r, remove }: { report: Report; remove: (asset: string
   return (
     <>
       <div className="mt-4 mb-3">
-        <p className="text-[var(--muted)]">{t('value', { date: day(r.until) })}</p>
-        <p className="text-3xl font-semibold tracking-tight proportional-nums">{money(r.value)}</p>
+        <p className="text-muted">{t('value', { date: day(r.until) })}</p>
+        <p className="text-4xl font-semibold tracking-tight proportional-nums">{money(r.value)}</p>
         <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
           <div>
             <dt className={note}>{t('invested')}</dt>
@@ -213,7 +214,7 @@ function Details({ report: r, remove }: { report: Report; remove: (asset: string
         </thead>
         <tbody>
           {r.returns.map((p) => (
-            <tr key={p.period} className="border-t border-[var(--muted)]/20 align-top">
+            <tr key={p.period} className="border-t border-line align-top">
               <th className="py-2 text-left font-normal">{t('periods.' + p.period)}</th>
               <td className="py-2 pl-2 text-right">{money(p.gain, true)}</td>
               {rate(p.timeWeighted)}
@@ -228,7 +229,7 @@ function Details({ report: r, remove }: { report: Report; remove: (asset: string
       <h2 className={heading}>{t('holdings')}</h2>
       {!r.holdings.length && <p>{t('noHoldings')}</p>}
       {r.holdings.map((h) => (
-        <div key={h.asset} className="border-b border-[var(--muted)]/20 py-2">
+        <div key={h.asset} className="border-b border-line py-2">
           <div className={row}>
             <span>
               <b>{h.asset}</b> · {formatNumber(h.quantity, locale)}

@@ -1,18 +1,12 @@
 import { ApiError } from '@/lib/api';
+import { input as field } from './ui';
 
 export const base = '/api/v1/finance';
-export const input =
-  'block mt-1 min-w-0 w-full rounded-md border border-[var(--muted)]/50 bg-transparent p-2 text-base disabled:opacity-50';
-export const button =
-  'min-h-11 shrink-0 rounded-md bg-[var(--accent)] px-4 font-medium text-[var(--accent-fg)] disabled:opacity-50';
-export const link = 'min-h-11 text-[var(--accent)] font-medium disabled:opacity-50';
-export const heading = 'mt-6 mb-2 font-semibold text-base';
-export const line = 'flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 border-b border-[var(--muted)]/20';
-export const note = 'text-xs leading-relaxed text-[var(--muted)]';
+export { button, danger, disclosure as summary, heading, line, link, note, secondary } from './ui';
+export const input = field + ' mt-1';
 /** Stays in view on a long page, next to the form that caused it. */
 export const notice =
-  'sticky top-2 z-20 my-2 rounded-md border border-[var(--muted)]/30 bg-[var(--bg)] px-3 py-2 shadow-sm';
-export const summary = 'min-h-11 cursor-pointer py-3 font-medium text-[var(--accent)]';
+  'sticky top-2 z-20 my-3 rounded-lg border border-line bg-card px-4 py-3 shadow-lg shadow-fg/5 md:top-20';
 
 export const errorCode = (e: unknown) => (e instanceof ApiError ? e.code : '');
 /** Decimal text with a dot, whichever separator the user typed. */

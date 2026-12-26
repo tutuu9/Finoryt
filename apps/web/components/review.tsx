@@ -1,48 +1,57 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { formatLegs } from '@/lib/codes';
+import { formatDay } from '@/lib/format';
 import { BackLink } from './back-link';
 import { Decision } from './decision';
 import { EventLoadError, EventNavigation, useEventPage } from './event-pages';
+import { card, link, Loading, title } from './ui';
+import { useCode } from './use-code';
 
 export function Review({ year, initialPage }: { year: number; initialPage: number }) {
   const t = useTranslations('review');
   const summary = useTranslations('summary');
+  const operations = useTranslations('operations');
+  const locale = useLocale();
+  const code = useCode();
   const [page, setPage] = useState(initialPage);
   const { data, pages, failed, refresh } = useEventPage(`/api/v1/review?year=${year}`, page, setPage);
 
   return (
-    <section className="space-y-3">
-      <BackLink href={`/?year=${year}`}>{t('back')}</BackLink>
-      <h1 className="text-xl font-semibold">
-        {t('title')} · {year}
-      </h1>
+    <section className="max-w-3xl space-y-4">
+      <div>
+        <BackLink href={`/?year=${year}`}>PIT-38</BackLink>
+        <h1 className={title}>
+          {t('title')} · {year}
+        </h1>
+        {data && (
+          <p role="status" className="mt-1 text-sm text-muted">
+            {data.total ? summary('review', { count: data.total }) : t('empty')}
+          </p>
+        )}
+      </div>
       {failed && <EventLoadError retry={refresh} />}
-      {data && (
-        <p role="status" className="text-sm text-[var(--muted)]">
-          {data.total ? summary('review', { count: data.total }) : t('empty')}
-        </p>
-      )}
+      {!data && !failed && <Loading />}
       {data?.items.map((e) => (
-        <article key={e.id} className="space-y-1 rounded-xl bg-[var(--card)] p-3 wrap-anywhere">
-          <div className="flex flex-wrap justify-between gap-1 text-sm">
-            <span className="font-medium">
-              {e.type}
+        <article key={e.id} className={`${card} space-y-2 wrap-anywhere`}>
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <h2 className="font-semibold">
+              {code('type', e.type)}
               {e.channel ? ` · ${e.channel}` : ''}
-            </span>
-            <span className="text-[var(--muted)]">
-              {e.localDate} · {e.accountLabel}
-            </span>
+            </h2>
+            <Link href={`/operations/detail?id=${encodeURIComponent(e.id)}&reviewPage=${page}`} className={link}>
+              {t('details')} →
+            </Link>
           </div>
-          <p className="text-sm tabular-nums">{e.legs.map((l) => `${l.role} ${l.quantity} ${l.asset}`).join(' · ')}</p>
-          <Link
-            href={`/operations/detail?id=${encodeURIComponent(e.id)}&reviewPage=${page}`}
-            className="inline-flex min-h-11 items-center text-sm text-[var(--accent)]"
-          >
-            {t('details')} →
-          </Link>
-          <ul className="list-disc pl-5 text-xs text-[var(--muted)]">
+          {e.legs.length > 0 && (
+            <p className="text-lg font-medium tabular-nums">{formatLegs(e.legs, locale, operations('fee'))}</p>
+          )}
+          <p className="text-sm text-muted">
+            {formatDay(e.localDate, locale)} · {e.accountLabel}
+          </p>
+          <ul className="list-disc pl-5 text-xs text-muted" lang="en">
             {e.classification?.reasons.map((r, i) => (
               <li key={i}>{r}</li>
             ))}

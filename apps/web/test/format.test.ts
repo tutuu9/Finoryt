@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { axisTicks, nearest } from '../lib/chart.js';
-import { formatAmount, formatDay, formatMoney, formatNumber, formatPercent } from '../lib/format.js';
+import {
+  formatAmount,
+  formatDay,
+  formatEstimate,
+  formatMoment,
+  formatMoney,
+  formatNumber,
+  formatPercent,
+} from '../lib/format.js';
 
 /** Locales group digits with different kinds of spaces. */
 const text = (value: string) => value.replace(/\s/g, ' ');
@@ -59,5 +67,19 @@ describe('chart geometry', () => {
 
   it('finds the nearest point', () => {
     expect([0, 24, 26, 999].map((x) => nearest([10, 20, 30, 40], x))).toEqual([0, 1, 2, 3]);
+  });
+});
+
+describe('formatMoment', () => {
+  it('uses Warsaw time, also when that changes the day', () => {
+    expect(formatMoment('2025-12-31T23:30:00Z', 'pl')).toBe('1 sty 2026, 00:30');
+    expect(formatMoment('2025-07-01T10:00:00Z', 'pl')).toBe('1 lip 2025, 12:00');
+  });
+});
+
+describe('formatEstimate', () => {
+  it('rounds money to two decimals and keeps quantities', () => {
+    expect(formatEstimate('4562.8966825', 'EUR', 'en')).toBe('€4,562.90');
+    expect(formatEstimate('0.0045628', 'BTC', 'en')).toBe('0.0045628 BTC');
   });
 });
