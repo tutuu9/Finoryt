@@ -29,7 +29,7 @@ node packages/integrations/dist/cli/main.js mexc     --env D:\Finoryt-private\.e
 
 Each run writes `<out>/<source>/*.jsonl`, `manifest.json` (counts, windows, warnings) and `structure.json` — field names and value shapes only (no amounts, ids, addresses or timestamps), safe to share for building synthetic fixtures.
 
-`TRADE_HISTORY` (`src/trade-history.ts`) states how far back each API returns trades; the API uses it for the completeness check.
+`TRADE_HISTORY` (`src/trade-history.ts`) states how far back each API returns trades; the API uses it for the completeness check. `isKeyRejected` (`src/key-errors.ts`) tells a key that no longer works from other errors.
 
 OKX mapping check: `node packages/integrations/dist/cli/main.js okx-preview --dir D:\Finoryt-private\sync\okx-eu` maps and classifies the downloaded data and writes `preview-summary.json` (counts only, safe to share).
 

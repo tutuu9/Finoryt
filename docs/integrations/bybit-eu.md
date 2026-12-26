@@ -66,6 +66,8 @@ Status: **confirmed-docs, not verified on a real file** (#26). Implementation: `
 
 Supported since 2026-12-03: the worker downloads the ORC reports, converts them with pyarrow (`scripts/orc-to-jsonl.py`, bundled in the Docker image) and maps them with `mapBybitEu` — see [ADR-0012](../adr/0012-bybit-orc-in-app-sync.md) (revision). Observed on a real export: ORC, Snappy compression, Java writer version 7.
 
+Errors that mean the key itself must be replaced (`KEY_REJECTED`): retCode 10003, 10004, 10005, 10007, 10010, 33004. The EU docs have no error table, so the codes come from the global one at <https://bybit-exchange.github.io/docs/v5/error> (checked 2026-12-22); **unconfirmed** for the EU Tax API.
+
 ## Known gaps
 
 - No convert/swap report in the Tax API.

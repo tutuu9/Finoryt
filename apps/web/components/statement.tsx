@@ -32,7 +32,7 @@ type Preview = {
 };
 const button = 'min-h-10 rounded-md bg-[var(--accent)] px-3 text-[var(--accent-fg)] disabled:opacity-50';
 
-export function Statement({ id, source, refresh }: { id: string; source: string; refresh: () => Promise<void> }) {
+export function Statement({ id, source, refresh }: { id: string; source: string; refresh: () => Promise<unknown> }) {
   const t = useTranslations('finance');
   const locale = useLocale();
   const [busy, setBusy] = useState(false);
@@ -170,7 +170,7 @@ export function Statement({ id, source, refresh }: { id: string; source: string;
   );
 }
 
-export function Positions({ id, refresh }: { id: string; refresh: () => Promise<void> }) {
+export function Positions({ id, refresh }: { id: string; refresh: () => Promise<unknown> }) {
   const t = useTranslations('finance');
   const [rows, setRows] =
     useState<

@@ -12,6 +12,7 @@ import {
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   UnprocessableEntityException,
@@ -27,6 +28,7 @@ import type { AppConfig } from '../config.js';
 import { PRISMA } from '../database.module.js';
 import { CurrentUser } from '../auth/session.guard.js';
 import type { SessionUser } from '../auth/auth.service.js';
+import { AUTO_SYNC_INTERVAL_DAYS, isPaused, loadSyncState } from '../sync/auto-sync.js';
 import { CredentialCipher, maskKey, type ApiCredentials } from './credential-cipher.js';
 import { CREDENTIAL_VERIFIER, ExchangeCredentialVerifier, type CredentialVerifier } from './credential-verifier.js';
 
@@ -39,6 +41,8 @@ const PutCredentials = z.object({
   apiSecret: z.string().trim().min(8).max(512),
   passphrase: z.string().min(1).max(256).optional(),
 });
+
+const UpdateAccount = z.strictObject({ autoSync: z.boolean() });
 
 function parse<T>(schema: z.ZodType<T>, body: unknown): T {
   const result = schema.safeParse(body);
@@ -60,6 +64,8 @@ export interface AccountView {
   label: string;
   createdAt: string;
   credential: null | { maskedKey: string; verification: string; createdAt: string; lastUsedAt: string | null };
+  /** null without a stored key or a scheduled source (Trading 212 is read on request); `paused`: the exchange rejects the key, so it must be replaced. */
+  autoSync: null | { enabled: boolean; intervalDays: number; paused: boolean };
 }
 
 @Injectable()
@@ -77,26 +83,43 @@ export class AccountsService {
     return account;
   }
 
-  private view(account: Awaited<ReturnType<AccountsService['owned']>>): AccountView {
-    const c = account.credential;
+  private async view(account: Awaited<ReturnType<AccountsService['owned']>>): Promise<AccountView> {
+    const c = account.credential && !account.credential.revokedAt ? account.credential : null;
+    const intervalDays = (AUTO_SYNC_INTERVAL_DAYS as Partial<Record<string, number>>)[account.source];
     return {
       id: account.id,
       source: account.source,
       label: account.label,
       createdAt: account.createdAt.toISOString(),
-      credential: c && !c.revokedAt ? { maskedKey: c.maskedKey, verification: c.verifiedPerm ?? 'unverifiable', createdAt: c.createdAt.toISOString(), lastUsedAt: c.lastUsedAt?.toISOString() ?? null } : null,
+      credential: c ? { maskedKey: c.maskedKey, verification: c.verifiedPerm ?? 'unverifiable', createdAt: c.createdAt.toISOString(), lastUsedAt: c.lastUsedAt?.toISOString() ?? null } : null,
+      autoSync: c && intervalDays ? {
+        enabled: account.autoSync,
+        intervalDays,
+        paused: isPaused(await loadSyncState(this.prisma, account.id, c.createdAt)),
+      } : null,
     };
   }
 
   async list(userId: string): Promise<AccountView[]> {
     const accounts = await this.prisma.exchangeAccount.findMany({ where: { userId }, include: { credential: true }, orderBy: { createdAt: 'asc' } });
-    return accounts.map((a) => this.view(a));
+    return Promise.all(accounts.map((a) => this.view(a)));
   }
 
   async create(userId: string, input: z.infer<typeof CreateAccount>): Promise<AccountView> {
     const account = await this.prisma.exchangeAccount.create({ data: { userId, source: input.source, label: input.label }, include: { credential: true } });
     await this.prisma.auditLog.create({ data: { userId, actor: userId, action: 'account.created', entity: 'exchangeAccount', entityId: account.id, after: { source: input.source, label: input.label } } });
     return this.view(account);
+  }
+
+  async update(userId: string, accountId: string, { autoSync }: z.infer<typeof UpdateAccount>): Promise<AccountView> {
+    const before = await this.owned(userId, accountId);
+    if (before.autoSync !== autoSync) {
+      await this.prisma.$transaction([
+        this.prisma.exchangeAccount.update({ where: { id: accountId }, data: { autoSync } }),
+        this.prisma.auditLog.create({ data: { userId, actor: userId, action: 'account.updated', entity: 'exchangeAccount', entityId: accountId, before: { autoSync: before.autoSync }, after: { autoSync } } }),
+      ]);
+    }
+    return this.view({ ...before, autoSync });
   }
 
   async remove(userId: string, accountId: string): Promise<void> {
@@ -197,6 +220,12 @@ export class AccountsController {
   @HttpCode(201)
   create(@CurrentUser() user: SessionUser, @Body() body: unknown): Promise<AccountView> {
     return this.accounts.create(user.id, parse(CreateAccount, body));
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Turn the scheduled automatic sync of the account on or off' })
+  update(@CurrentUser() user: SessionUser, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown): Promise<AccountView> {
+    return this.accounts.update(user.id, id, parse(UpdateAccount, body));
   }
 
   @Delete(':id')

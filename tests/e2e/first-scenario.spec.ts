@@ -194,6 +194,13 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     await account.getByRole('button', { name: messages.accounts.saveKeys }).click();
     await expect(account.getByText(messages.accounts.readOnlyVerified, { exact: false })).toBeVisible();
 
+    const autoSync = account.getByRole('checkbox');
+    await expect(autoSync).toBeChecked();
+    await autoSync.click();
+    await expect(account.getByText(messages.accounts.autoSyncOff, { exact: true })).toBeVisible();
+    await autoSync.click();
+    await expect(autoSync).toBeChecked();
+
     const syncButton = account.getByRole('button', { name: messages.accounts.sync, exact: true });
     const first = await sync(page, syncButton, id, 'PARTIAL');
     expect(first.stats).toMatchObject({

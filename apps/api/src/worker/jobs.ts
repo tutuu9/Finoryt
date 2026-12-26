@@ -4,6 +4,7 @@
  */
 import type { PgBoss } from 'pg-boss';
 import { REMINDERS_JOB, type ReminderService } from '../calendar/reminders.js';
+import { AUTO_SYNC_JOB, type AutoSyncService } from '../sync/auto-sync.js';
 import { SYNC_JOB, SyncService, type SyncDeps, type SyncJobData } from '../sync/sync.service.js';
 
 export interface JobDefinition<T extends object = object> {
@@ -36,10 +37,15 @@ export function remindersJob(service: ReminderService): JobDefinition {
   return { name: REMINDERS_JOB, handle: () => service.runDaily() };
 }
 
-export function createJobs(deps?: SyncDeps, reminders?: ReminderService): JobDefinition[] {
+export function autoSyncJob(service: AutoSyncService): JobDefinition {
+  return { name: AUTO_SYNC_JOB, handle: () => service.tick() };
+}
+
+export function createJobs(deps?: SyncDeps, reminders?: ReminderService, autoSync?: AutoSyncService): JobDefinition[] {
   const jobs: JobDefinition[] = [heartbeatJob as JobDefinition];
   if (deps) jobs.push(syncJob(deps) as JobDefinition);
   if (reminders) jobs.push(remindersJob(reminders));
+  if (autoSync) jobs.push(autoSyncJob(autoSync));
   return jobs;
 }
 

@@ -47,11 +47,17 @@ Records with an unexpected status, a missing field or an unknown symbol are kept
 
 ### In-app sync (adapter 0.2.0)
 
-- **Trades: the last 30 days.** A longer pause between syncs loses trades for good, so sync at least once a month. The completeness panel shows the days that are not covered.
+- **Trades: the last 30 days.** A longer pause between syncs loses trades for good, so the [automatic sync](../../apps/api/README.md#automatic-sync) runs every day. If you turn it off, sync at least once a month. The completeness panel shows the days that are not covered.
 - `myTrades` needs a symbol. Finoryt asks for every listed pair of each asset found in the balances, deposits, withdrawals or earlier syncs. An asset bought and completely sold between two syncs can be missing.
 - Deposits and withdrawals are read in 89-day windows, newest first. If MEXC refuses an older window, the sync reports a source limitation; a failure of the newest window makes the run `PARTIAL`. A window that returns 1000 rows is split, because there is no cursor.
 - Every sync re-reads the last 89 days of deposits and withdrawals, because their status changes after they are created.
 - Balances are only used to find symbols and are not stored.
+
+### Rejected keys
+
+These answers mean that the key itself must be replaced, so the run fails with `KEY_REJECTED`: 401 (no authority), 602 and 700002 (signature), 10072 (invalid access key), 700001 (key format), 700006 (IP address not in the white list), 700007 (no permission). Source: error code table at <https://mexcdevelop.github.io/apidocs/spot_v3_en/>, checked 2026-12-22.
+
+A key without a linked IP address expires after 90 days (same page, FAQ Q1). **Unconfirmed:** which code an expired key returns. If it is not one of the above, the user gets the general failure message instead of the advice to replace the key.
 
 ## Jurisdiction
 

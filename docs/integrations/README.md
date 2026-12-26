@@ -20,4 +20,4 @@ One document per source. Each must state: how to obtain the export (menu path), 
 5. Mapping table: raw row type → normalized event type → default classification → review rule.
 6. Known gaps listed and surfaced in the UI as source limitations.
 7. For APIs: pagination, rate limits, backoff, history window, base-URL allowlist entry, minimal (read) permission.
-8. For APIs: an entry in `packages/integrations/src/trade-history.ts` (how far back trades can be requested), so the completeness panel can show uncovered days.
+8. For APIs: an entry in `packages/integrations/src/trade-history.ts` (how far back trades can be requested), so the completeness panel can show uncovered days; an interval well below it in `apps/api/src/sync/auto-sync.ts`; the error codes of a rejected key in `packages/integrations/src/key-errors.ts`.
