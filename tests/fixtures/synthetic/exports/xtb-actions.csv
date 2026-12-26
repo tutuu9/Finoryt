@@ -1,0 +1,5 @@
+ID,Type,Time,Comment,Symbol,Amount,Currency,Old quantity,New quantity,New symbol
+test-3,Stock split,2026-04-03 08:00:00,Split,SYN.PL,0,PLN,0.5,1,
+test-4,Symbol change,2026-04-04 08:00:00,Change,SYN.PL,0,PLN,1,1,REN.PL
+test-5,Currency conversion,2026-04-05 08:00:00,Conversion,,-120,PLN,,,
+test-6,Currency conversion,2026-04-05 08:00:00,Conversion,,30,EUR,,,

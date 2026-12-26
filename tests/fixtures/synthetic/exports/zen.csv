@@ -1,0 +1,2 @@
+Transaction ID;Transaction date;Transaction type;Transaction status;Title;Amount;Currency
+test-zen;31.03.2026 10:00:00;Incoming transfer;Completed;From own account;250,00;PLN

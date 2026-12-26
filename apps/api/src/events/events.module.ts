@@ -1,3 +1,4 @@
+import { duplicateIds } from '../finance/duplicates.js';
 /**
  * Operations list, detail, review queue and manual reclassification (FIN-026, #22).
  * Classifications are append-only: a decision supersedes the current row and adds a new one, so the
@@ -127,7 +128,7 @@ export class EventsService {
   }
 
   private async ownedRow(userId: string, eventId: string) {
-    const row = await this.prisma.ledgerEvent.findFirst({ where: { id: eventId, userId }, include: this.include });
+    const row = await this.prisma.ledgerEvent.findFirst({ where: { id: eventId, userId, financeKind: null }, include: this.include });
     if (!row) throw new NotFoundException({ code: 'EVENT_NOT_FOUND' });
     return row;
   }
@@ -136,6 +137,8 @@ export class EventsService {
     const q = parse(ListQuery, query);
     const where = {
       userId,
+      financeKind: null,
+      id: {notIn:await duplicateIds(this.prisma,userId)},
       status: 'ACTIVE' as const,
       ...(q.year && { localDate: yearRange(q.year) }),
       ...(q.type && { type: q.type }),
@@ -162,7 +165,7 @@ export class EventsService {
     const list = await this.list(userId, { ...(query as object), review: 'NEEDS_REVIEW' });
     const groups = await this.prisma.classification.groupBy({
       by: ['ruleId'],
-      where: { supersededAt: null, reviewStatus: 'NEEDS_REVIEW', event: { userId, status: 'ACTIVE' } },
+      where: { supersededAt: null, reviewStatus: 'NEEDS_REVIEW', event: { userId, id:{notIn:await duplicateIds(this.prisma,userId)}, status: 'ACTIVE' } },
       _count: { _all: true },
     });
     return { ...list, byRule: Object.fromEntries(groups.map((g) => [g.ruleId, g._count._all])) };

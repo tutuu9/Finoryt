@@ -3,6 +3,7 @@
  * Exchange accounts: add an account, store READ-ONLY API keys (sent only over this HTTPS form, never via
  * chat), start a sync and see the last runs. Keys are never shown back — only a masked key.
  */
+import { Positions, Statement } from './statement';
 import { BackLink } from './back-link';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -27,7 +28,7 @@ interface Run {
 
 const hasActiveRun = (runs: Run[]) => runs.some((r) => r.status === 'QUEUED' || r.status === 'RUNNING');
 
-const SOURCES = ['OKX_EU', 'BYBIT_EU', 'MEXC'] as const;
+const SOURCES = ['OKX_EU', 'BYBIT_EU', 'MEXC', 'REVOLUT', 'ZEN', 'MBANK', 'XTB', 'TRADING_212'] as const;
 const input = 'w-full rounded-md bg-transparent p-2 ring-1 ring-[var(--muted)]/30';
 const button = 'rounded-md bg-[var(--accent)] px-3 py-1.5 text-[var(--accent-fg)] disabled:opacity-50';
 
@@ -152,12 +153,13 @@ function AccountCard({ account, onChange }: { account: Account; onChange(): void
         <span className="font-medium">{account.label}</span>
         <span className="text-sm text-[var(--muted)]">{account.source}</span>
       </div>
-      {account.credential && !editing ? (
+      {account.source !== 'MANUAL' && <Statement id={account.id} source={account.source} refresh={loadRuns} />}
+      {['MANUAL','REVOLUT','ZEN','MBANK','XTB'].includes(account.source) ? null : account.credential && !editing ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span>
             {t('key')}: <code>{account.credential.maskedKey}</code> · {account.credential.verification === 'read_only' ? t('readOnlyVerified') : t('unverifiable')}
           </span>
-          <button className={button} onClick={sync}>{t('sync')}</button>
+          {account.source==='TRADING_212'? <Positions id={account.id} refresh={loadRuns}/> : <button className={button} onClick={sync}>{t('sync')}</button>}
           <button className="text-[var(--accent)]" onClick={() => setEditing(true)}>{t('replaceKeys')}</button>
           <button className="text-red-500" onClick={removeKeys}>{t('removeKeys')}</button>
         </div>
@@ -182,7 +184,7 @@ function AccountCard({ account, onChange }: { account: Account; onChange(): void
           {!account.autoSync.enabled && <p className="text-xs text-[var(--muted)]">{t('autoSyncOff')}</p>}
         </div>
       )}
-      <AccountCoverage id={account.id} lastRun={runs.find((r) => r.status === 'PARTIAL' || r.status === 'SUCCEEDED')?.id} />
+      {['OKX_EU','BYBIT_EU','MEXC'].includes(account.source) && <AccountCoverage id={account.id} lastRun={runs.find((r) => r.status === 'PARTIAL' || r.status === 'SUCCEEDED')?.id} />}
       {msg && <p className="text-sm text-[var(--muted)]">{msg}</p>}
       {runs.length > 0 && (
         <ul className="text-xs text-[var(--muted)]">

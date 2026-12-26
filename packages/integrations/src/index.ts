@@ -4,6 +4,7 @@ export * from './core/output.js';
 export * from './core/time.js';
 export * from './okx-eu/client.js';
 export * from './okx-eu/sync.js';
+export * from './okx-eu/candles.js';
 export * from './bybit-eu/client.js';
 export * from './bybit-eu/sync.js';
 export * from './mexc/client.js';

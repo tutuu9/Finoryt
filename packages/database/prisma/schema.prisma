@@ -29,6 +29,12 @@ model User {
   telegramLinkCodes TelegramLinkCode[]
   reminders         ReminderDelivery[]
   authAccounts Account[]
+  plans        FinancePlan[]
+  scenarios    FinanceScenario[]
+  checkpoints  BalanceCheckpoint[]
+  prices       AssetPrice[]
+  transferDecisions TransferDecision[]
+  reconciliations Reconciliation[]
   taxYears     TaxYear[]
   accounts     ExchangeAccount[]
   events       LedgerEvent[]
@@ -159,6 +165,9 @@ enum SourceKind {
   MEXC
   REVOLUT
   ZEN
+  MBANK
+  XTB
+  TRADING_212
   MANUAL
 }
 
@@ -177,6 +186,7 @@ model ExchangeAccount {
   syncRuns   SyncRun[]
   rawRecords RawRecord[]
   events     LedgerEvent[]
+  checkpoints BalanceCheckpoint[]
 
   @@index([userId])
 }
@@ -254,6 +264,7 @@ model RawRecord {
   dataset        String
   externalId     String?
   idempotencyKey String
+  fileRow        Int?
   payload        Json
   createdAt      DateTime  @default(now()) @db.Timestamptz(3)
 
@@ -294,6 +305,10 @@ model LedgerEvent {
   /// Europe/Warsaw calendar date — decides the tax year and the NBP rate date.
   localDate   DateTime    @db.Date
   rawKeys     String[]
+  /// Non-null only for personal finance events outside the crypto tax ledger.
+  financeKind String?
+  relatedAsset String?
+  category    String?
   counterValueAmount   Decimal? @db.Decimal(38, 18)
   counterValueCurrency String?
   note        String?
@@ -304,8 +319,41 @@ model LedgerEvent {
   account         ExchangeAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
   legs            EventLeg[]
   classifications Classification[]
+  outgoingDecisions TransferDecision[] @relation("TransferOut")
+  incomingDecisions TransferDecision[] @relation("TransferIn")
+
+  @@unique([userId, id])
 
   @@index([userId, localDate])
+}
+
+/// Derived group keys include the member IDs and evidence. Resolve members against active owned events before use.
+model Reconciliation {
+  userId String @db.Uuid
+  key String
+  kind String
+  ids String[]
+  keepId String?
+  accepted Boolean
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId,key])
+}
+
+model TransferDecision {
+  userId String @db.Uuid
+  outId String
+  inId String
+  accepted Boolean
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  outgoing LedgerEvent @relation("TransferOut", fields: [userId, outId], references: [userId, id], onDelete: Cascade)
+  incoming LedgerEvent @relation("TransferIn", fields: [userId, inId], references: [userId, id], onDelete: Cascade)
+
+  // Partial unique indexes in SQL enforce one accepted link per side.
+  @@id([userId, outId, inId])
 }
 
 enum LegRole {
@@ -359,6 +407,7 @@ model FxRate {
   currency      String
   effectiveDate DateTime @db.Date
   tableNo       String
+  publishedMid  String?
   mid           Decimal  @db.Decimal(18, 8)
   fetchedAt     DateTime @default(now()) @db.Timestamptz(3)
 
@@ -412,6 +461,78 @@ model ReportSnapshot {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, taxYear])
+}
+
+model FinancePlan {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  kind      String
+  label     String
+  currency  String
+  amount    Decimal  @db.Decimal(38, 18)
+  saved     Decimal  @db.Decimal(38, 18)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Named what-if cash flow. The forecast is calculated on read, never stored.
+model FinanceScenario {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @db.Uuid
+  name            String
+  currency        String
+  monthlyIncome   Decimal  @db.Decimal(38, 18)
+  monthlyExpenses Decimal  @db.Decimal(38, 18)
+  /// Signed amount added in the first month only.
+  once            Decimal  @db.Decimal(38, 18)
+  months          Int
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+}
+
+/// Balance stated by the bank, broker or exchange at the end of a calendar day. Compared with recorded
+/// operations; it never changes them. An import does not overwrite a MANUAL value.
+model BalanceCheckpoint {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  accountId String   @db.Uuid
+  asset     String
+  date      DateTime @db.Date
+  /// Signed: an overdraft or a card debt is negative.
+  amount    Decimal  @db.Decimal(38, 18)
+  /// MANUAL or STATEMENT.
+  origin    String
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account ExchangeAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, asset, date])
+  @@index([userId])
+}
+
+/// Closing price of one unit on a calendar day, for portfolio valuation only (never a tax input).
+model AssetPrice {
+  userId    String   @db.Uuid
+  asset     String
+  date      DateTime @db.Date
+  price     Decimal  @db.Decimal(38, 18)
+  /// Fiat currency or another asset, e.g. USDT.
+  currency  String
+  /// MANUAL, FILE, MARKET or BROKER.
+  origin    String
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, asset, date])
 }
 
 model AuditLog {

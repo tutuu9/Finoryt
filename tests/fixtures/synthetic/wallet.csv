@@ -1,0 +1,10 @@
+id,date,description,kind,amount,currency,fee,received,receivedCurrency
+w1,2026-03-01,Salary,INCOME,6000.01,PLN,0,,
+w2,2026-03-02,"Grocery, market",EXPENSE,-100,PLN,0.01,,
+w3,2026-03-03,Exchange,FX,-420,PLN,1,100,EUR
+w4,2026-03-04,Taxi,EXPENSE,-10,EUR,0,,
+w5,2026-03-05,Cinema,EXPENSE,-35,PLN,0,,
+w6,2026-03-06,Rent,EXPENSE,-1200,PLN,0,,
+w7,2026-03-07,Pharmacy,EXPENSE,-22,PLN,0,,
+w8,2026-03-08,Bus,EXPENSE,-4,PLN,0,,
+w9,2026-03-09,Synthetic purchase,EXPENSE,-650,PLN,0,,

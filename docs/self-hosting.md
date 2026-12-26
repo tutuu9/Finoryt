@@ -65,7 +65,23 @@ nginx `server` block for 443 (certificate via `certbot certonly --webroot`): `pr
 
 ## Backups and updates
 
-- Database, encrypted with a passphrase: `docker compose exec -T db pg_dump -U finoryt finoryt | gzip | gpg -c > finoryt-$(date +%F).sql.gz.gpg` — copy it off the server (a daily cron job works). Restore into an empty database with `psql`.
+Set `BACKUP_RECIPIENT` to an age **public** recipient (age1…). Keep the private identity off the server. With the database running, build and run a one-shot backup.
+
+```sh
+docker compose --profile backup build backup
+docker compose --profile backup run --rm backup
+```
+
+The backup container pipes pg_dump custom format into age and publishes only a successful archive in the `encrypted-backups` volume. After success it removes matching archives at least 14 days old. For daily backups schedule the run command on the host. Replicate encrypted archives off-host. Do not remove Compose volumes during updates. Test recovery into a new empty isolated database with the matching PostgreSQL tools before a production upgrade.
+
+```sh
+age -d -i /secure/offline-identity backup.dump.age | pg_restore --exit-on-error --no-owner --no-acl -d finoryt_restore
+```
+
 - Keep `CREDENTIALS_KEYS` **separately** from database backups; without it stored API keys cannot be decrypted (re-enter them), and with it a stolen backup would expose them.
 - Update: `git pull && docker compose up -d --build` (migrations run automatically).
 - Key rotation: see `apps/api/README.md` (`pnpm credentials:rotate`).
+
+## Erase an account
+
+Under Personal finances, Delete my data requires the owner's Finoryt password and literal DELETE. Finish active syncs first. The transaction removes the user's queued job data, linked statements, audit records, keys, plans, saved scenarios, stated balances, prices, snapshots, Telegram links, sessions and profile. If the last user was deleted, restart the API for a new one-time owner setup token. External copies (including downloads, Telegram messages and independent backups) need separate retention or removal. Revoke provider keys at the source. Prevent an old restore from reactivating deleted identities or credentials.

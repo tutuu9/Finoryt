@@ -1,0 +1,8 @@
+id,date,description,kind,amount,currency,fee,instrument,symbol,quantity,newSymbol,newQuantity
+part-a,2026-04-08,Part A,TRANSFER,200,PLN,0,,,,,
+part-b,2026-04-08,Part B,TRANSFER,300,PLN,0,,,,,
+buy,2026-04-10,Opening purchase,BUY,-240,PLN,2,STOCK,ABC,6,,
+split,2026-04-11,Stock split,SPLIT,,,,STOCK,ABC,6,,12
+reverse,2026-04-12,Reverse split,REVERSE_SPLIT,,,,STOCK,ABC,12,,4
+rename,2026-04-13,Symbol change,RENAME,,,,STOCK,ABC,4,XYZ,4
+sell,2026-04-14,Partial sale,SELL,160,PLN,1,STOCK,XYZ,2,,

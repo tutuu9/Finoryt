@@ -19,6 +19,14 @@ describe('buildQueryString', () => {
 describe('HttpClient', () => {
   const base = { baseUrl: 'https://api.example.test', allowedHosts: ['api.example.test'] };
 
+  it('rejects redirects before forwarding request headers', async () => {
+    const client = new HttpClient({ ...base, fetch: async (_url, init) => {
+      expect(init?.redirect).toBe('error');
+      return Response.json({});
+    }});
+    await client.request({ method: 'GET', path: '/x' });
+  });
+
   it('retries 429 honouring Retry-After and then succeeds', async () => {
     let n = 0;
     const { fetch } = fakeFetch(() => (++n < 3 ? { status: 429, headers: { 'retry-after': '2' } } : { body: { ok: true } }));

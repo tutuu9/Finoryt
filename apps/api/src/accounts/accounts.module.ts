@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   Body,
   Controller,
@@ -17,6 +18,9 @@ import {
   UnprocessableEntityException,
   type DynamicModule,
 } from '@nestjs/common';
+import {storeEntries} from '../finance/import.js';
+import { storeBrokerPrices } from '../finance/prices.js';
+import { positions, fills } from './positions.js';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { PrismaClient } from '@finoryt/database';
 import { z } from 'zod';
@@ -25,12 +29,11 @@ import { PRISMA } from '../database.module.js';
 import { CurrentUser } from '../auth/session.guard.js';
 import type { SessionUser } from '../auth/auth.service.js';
 import { AUTO_SYNC_INTERVAL_DAYS, isPaused, loadSyncState } from '../sync/auto-sync.js';
-import type { SyncSource } from '../sync/sync.service.js';
 import { CredentialCipher, maskKey, type ApiCredentials } from './credential-cipher.js';
 import { CREDENTIAL_VERIFIER, ExchangeCredentialVerifier, type CredentialVerifier } from './credential-verifier.js';
 
-const API_SOURCES = ['OKX_EU', 'BYBIT_EU', 'MEXC'] as const;
-const ALL_SOURCES = [...API_SOURCES, 'REVOLUT', 'ZEN', 'MANUAL'] as const;
+const API_SOURCES = ['OKX_EU', 'BYBIT_EU', 'MEXC', 'TRADING_212'] as const;
+const ALL_SOURCES = [...API_SOURCES, 'REVOLUT', 'ZEN', 'MBANK', 'XTB', 'MANUAL'] as const;
 
 const CreateAccount = z.object({ source: z.enum(ALL_SOURCES), label: z.string().trim().min(1).max(80) });
 const PutCredentials = z.object({
@@ -61,7 +64,7 @@ export interface AccountView {
   label: string;
   createdAt: string;
   credential: null | { maskedKey: string; verification: string; createdAt: string; lastUsedAt: string | null };
-  /** null without a stored key; `paused`: the exchange rejects the key, so it must be replaced. */
+  /** null without a stored key or a scheduled source (Trading 212 is read on request); `paused`: the exchange rejects the key, so it must be replaced. */
   autoSync: null | { enabled: boolean; intervalDays: number; paused: boolean };
 }
 
@@ -82,17 +85,18 @@ export class AccountsService {
 
   private async view(account: Awaited<ReturnType<AccountsService['owned']>>): Promise<AccountView> {
     const c = account.credential && !account.credential.revokedAt ? account.credential : null;
+    const intervalDays = (AUTO_SYNC_INTERVAL_DAYS as Partial<Record<string, number>>)[account.source];
     return {
       id: account.id,
       source: account.source,
       label: account.label,
       createdAt: account.createdAt.toISOString(),
       credential: c ? { maskedKey: c.maskedKey, verification: c.verifiedPerm ?? 'unverifiable', createdAt: c.createdAt.toISOString(), lastUsedAt: c.lastUsedAt?.toISOString() ?? null } : null,
-      autoSync: c && {
+      autoSync: c && intervalDays ? {
         enabled: account.autoSync,
-        intervalDays: AUTO_SYNC_INTERVAL_DAYS[account.source as SyncSource],
+        intervalDays,
         paused: isPaused(await loadSyncState(this.prisma, account.id, c.createdAt)),
-      },
+      } : null,
     };
   }
 
@@ -162,7 +166,25 @@ export class AccountsService {
     ]);
   }
 
-  /** For sync jobs only — never exposed over HTTP. */
+  async positions(userId:string, accountId:string) {
+    const account=await this.owned(userId,accountId);
+    if(account.source!=='TRADING_212') throw new UnprocessableEntityException({code:'UNSUPPORTED_SOURCE'});
+    const credentials=await this.decryptedCredentials(userId,accountId);
+    await this.prisma.auditLog.create({data:{userId,actor:userId,entity:'exchangeAccount',entityId:accountId,action:'positions.requested'}});
+    const rows=await positions(credentials).catch(()=>{throw new BadGatewayException({code:'POSITIONS_UNAVAILABLE'});});
+    await this.prisma.$transaction((tx)=>storeBrokerPrices(tx,userId,accountId,rows));
+    return rows;
+  }
+
+  async importFills(userId:string,accountId:string,cursor?:string) {
+    const account=await this.owned(userId,accountId);
+    if(account.source!=='TRADING_212') throw new UnprocessableEntityException({code:'UNSUPPORTED_SOURCE'});
+    const credentials=await this.decryptedCredentials(userId,accountId);
+    const page=await fills(accountId,credentials,cursor).catch(()=>{throw new BadGatewayException({code:'FILLS_UNAVAILABLE'});});
+    return storeEntries(this.prisma,userId,accountId,page.entries,{format:'trading212',skippedFills:page.skipped,nextCursor:page.nextCursor});
+  }
+
+  /** For internal services only. */
   async decryptedCredentials(userId: string, accountId: string): Promise<ApiCredentials> {
     const account = await this.owned(userId, accountId);
     const c = account.credential;
@@ -210,6 +232,19 @@ export class AccountsController {
   @HttpCode(204)
   remove(@CurrentUser() user: SessionUser, @Param('id', new ParseUUIDPipe()) id: string): Promise<void> {
     return this.accounts.remove(user.id, id);
+  }
+
+  @Post(':id/fills')
+  @HttpCode(200)
+  importFills(@CurrentUser() user: SessionUser,@Param('id',new ParseUUIDPipe()) id:string,@Body() body:unknown) {
+    const input=parse(z.object({confirm:z.literal(true),cursor:z.string().regex(/^[0-9]{1,30}$/).optional()}),body);
+    return this.accounts.importFills(user.id,id,input.cursor);
+  }
+
+  @Post(':id/positions')
+  @HttpCode(200)
+  positions(@CurrentUser() user: SessionUser, @Param('id', new ParseUUIDPipe()) id: string) {
+    return this.accounts.positions(user.id, id);
   }
 
   @Put(':id/credentials')

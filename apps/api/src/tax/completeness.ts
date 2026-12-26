@@ -6,6 +6,7 @@
  *
  * Coverage is conservative: a day counts as covered only when a completed sync asked for all of it.
  */
+import { duplicateIds } from '../finance/duplicates.js';
 import type { PrismaClient } from '@finoryt/database';
 import { TRADE_HISTORY } from '@finoryt/integrations';
 import { AssetQualifier } from '@finoryt/ledger';
@@ -142,7 +143,7 @@ export class CompletenessService {
     const [accounts, review] = await Promise.all([
       this.prisma.exchangeAccount.findMany({
         where: { userId, source: { in: Object.keys(TRADE_HISTORY) as (keyof typeof TRADE_HISTORY)[] } },
-        include: { syncRuns: { where: { status: { in: ['SUCCEEDED', 'PARTIAL', 'FAILED'] } }, orderBy: { startedAt: 'asc' } } },
+        include: { syncRuns: { where: { origin: 'API', status: { in: ['SUCCEEDED', 'PARTIAL', 'FAILED'] } }, orderBy: { startedAt: 'asc' } } },
         orderBy: { createdAt: 'asc' },
       }),
       this.review(userId, taxYear),
@@ -186,7 +187,7 @@ export class CompletenessService {
   }
 
   private async review(userId: string, taxYear: number): Promise<Pick<CompletenessView, 'operationsToReview' | 'unknownAssets'>> {
-    const event = { userId, status: 'ACTIVE' as const, localDate: { gte: new Date(`${taxYear}-01-01T00:00:00Z`), lte: new Date(`${taxYear}-12-31T00:00:00Z`) } };
+    const event = { userId, id:{notIn:await duplicateIds(this.prisma,userId)}, status: 'ACTIVE' as const, localDate: { gte: new Date(`${taxYear}-01-01T00:00:00Z`), lte: new Date(`${taxYear}-12-31T00:00:00Z`) } };
     const current = { supersededAt: null, reviewStatus: 'NEEDS_REVIEW' as const, event };
     const [operationsToReview, unknown] = await Promise.all([
       this.prisma.classification.count({ where: current }),

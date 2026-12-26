@@ -1,0 +1,4 @@
+Account currency,PLN
+ID,Type,Time,Comment,Symbol,Amount
+test-1,Deposit,2026-04-01 10:00:00,Synthetic transfer,,300
+test-2,Stock purchase,2026-04-01 15:10:00,OPEN BUY 0.5/2 @ 100.00,SYN.PL,-50

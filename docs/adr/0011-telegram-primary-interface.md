@@ -1,6 +1,6 @@
 # ADR-0011: Telegram bot + Mini App as the primary interface
 
-Status: Accepted (2026-11-29) — decided by the maintainer. Supersedes the "Telegram is an optional post-MVP add-on" part of the original scope.
+Status: Accepted (2026-11-29) — decided by the maintainer. Supersedes the "Telegram is an optional post-MVP add-on" part of the original scope. Point 3 of the decision is superseded by [ADR-0013](0013-personal-finance.md) and [ADR-0014](0014-portfolio-value.md) (2026-12-24).
 
 ## Context
 

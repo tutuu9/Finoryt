@@ -9,11 +9,12 @@
 | Package | Responsibility | Depends on |
 |---|---|---|
 | `packages/shared` | Decimal helpers, Money/Quantity types, Result/Error types, date/timezone utils | — |
-| `packages/ledger` | Domain model: RawRecord → Event/Legs, classification types, matching rules, idempotency keys | shared |
+| `packages/ledger` | Domain model: RawRecord → Event/Legs, classification types, matching rules, idempotency keys; monthly report, scenarios, balance checks, prices, portfolio value and returns | shared |
 | `packages/tax-engine/poland` | Pure functions: `(events, classifications, fxApplied, carryForward, ruleSet) → Pit38Result + explanations` | shared, ledger (types only) |
-| `packages/importers` | File parsing pipeline (CSV/XLSX), limits, preview, row errors | shared, ledger |
-| `packages/integrations/<source>` | Per-source mapping of raw rows/API records to ledger events; API clients (later) | importers, ledger |
+| `apps/api/src/finance` | File parsing pipeline (CSV/XLSX), limits, preview, row errors | shared, ledger |
+| `packages/integrations/<source>` | Per-source mapping of raw rows/API records to ledger events; read-only API clients | shared, ledger |
 | `packages/integrations/nbp` | NBP client + rate selection rule | shared |
+| `packages/integrations/okx-eu/candles` | Public daily closing prices, without an account or a key | shared |
 | `packages/database` | Prisma schema, migrations, repositories | ledger |
 | `apps/api` | NestJS REST, auth, ownership checks, OpenAPI, job enqueue | all |
 | `apps/web` | Next.js UI, next-intl | API client |
@@ -43,16 +44,26 @@ The web report opens the included revenue and cost lines from its saved snapshot
 
 ## Import pipeline
 
-1. Upload → store file (encrypted volume, SHA-256) → `ImportBatch(status=PENDING)`.
-2. Worker: detect format (adapter signature by header set) → parse with limits → preview.
-3. User confirms → rows normalized in a single DB transaction per batch chunk; idempotency key per row (`source, account, externalId | contentHash`) with `ON CONFLICT DO NOTHING`.
-4. Report: parsed / imported / duplicates / rejected (line + reason) / unsupported types.
-5. Interrupted import → batch stays `FAILED` with committed chunks; re-run continues idempotently.
+[Personal finance implementation](../../ARCHITECTURE.md) uses in-memory parsing, preview and explicit confirmation in one serializable transaction. Raw rows link to a SyncRun carrying the file digest. No original upload is stored. The [file contract](../finance.md) explains deduplication and limitations.
+
+## Portfolio value
+
+```mermaid
+flowchart LR
+  E[Active events + legs] --> L[Ledger: portfolio]
+  B[BalanceCheckpoint] --> L
+  P[AssetPrice<br/>entered, file, OKX, Trading 212] --> L
+  T[Own executions] --> L
+  N[NBP cache<br/>last rate on or before the day] --> L
+  L --> V[Value history, holdings, TWR, MWR]
+```
+
+The API loads the owner's history, balances, prices and transfer decisions in one read transaction, then asks NBP for days that are not cached yet. [The ledger](../../packages/ledger/src/portfolio.ts) computes everything on each request without I/O. The only outbound price request is the update the user starts, see [ADR-0014](../adr/0014-portfolio-value.md).
 
 ## Background jobs
 
-pg-boss on PostgreSQL (ADR-0007): imports, rate prefetch, recalculation, export, reminders, scheduled sync. Every job that works on one user's data carries `userId` and re-checks ownership; the two scheduled jobs (`reminders.daily`, `sync.schedule`) go through all users and handle each one separately.
+Exchange sync, the daily tax reminders and the hourly sync schedule use pg-boss on PostgreSQL (ADR-0007). Every job that works on one user's data carries `userId` and rechecks ownership; the two scheduled jobs (`reminders.daily`, `sync.schedule`) go through all users and handle each one separately. Statement import, rate prefetch, price update, report and export are request-driven.
 
 ## Shared model for files and APIs
 
-Both file rows and API records become `RawRecord` with `origin = FILE | API`; adapters output the same `Event` shape. File/API overlap is resolved by the same idempotency keys (external IDs like OrderID/TradeID/Txid are preferred over content hashes). See ADR-0005.
+Both file rows and API records become `RawRecord` linked to `SyncRun.origin = FILE | API`; adapters output the same `Event` shape. File/API overlap is resolved by the same idempotency keys (external IDs like OrderID/TradeID/Txid are preferred over content hashes). See ADR-0005.

@@ -11,6 +11,7 @@ Next.js 16 web app and **Telegram Mini App** (ADR-0011). The system theme follow
 - Change a classification from either the queue or an active operation's detail page. Pick a classification, give a reason and enter all applicable amounts (up to 20 lines). The new decision replaces the previous set of lines. Use the reset form to restore the automatic classification.
 - On `/accounts`, each account with a key has a switch for the automatic sync and shows when it is paused because the exchange rejects the key. Automatic runs are marked in the run list.
 - On `/accounts`, key entry requires HTTPS. Expand sync coverage for stored counts, observed date ranges and adapter limits. The range can contain gaps. Datasets without dates still show counts.
+- `/finance` has five tabs: report, activity, reconcile, plans and portfolio. The month applies to all of them. Rules and definitions are in the [finance guide](../../docs/finance.md). Amounts are printed from the decimal text of the API through `Intl` (`lib/format.ts`) and converted to a number only for chart geometry.
 - In the Mini App, the [Telegram BackButton](https://core.telegram.org/bots/webapps#backbutton) follows the on-screen back link, including on direct launches. The layout uses the SDK's stable viewport height and safe-area insets.
 - The deadlines panel downloads the selected tax year's `.ics` file for calendar import. Dates are all-day Polish calendar dates and unverified deadlines include a note in the file.
 

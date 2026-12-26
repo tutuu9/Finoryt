@@ -1,5 +1,15 @@
 # Data model (draft)
 
+This page records the original design. The [current schema](../../packages/database/prisma/schema.prisma) and [implementation audit](../../ARCHITECTURE.md) describe the deployed table names, nullable finance fields, raw row provenance and upgrade path. The additive Reconciliation table stores explicit duplicate, FX and split-transfer decisions by owner and evidence digest. Personal broker adjustments use the existing ADJUSTMENT type, an explicit financeKind, security legs and an optional relatedAsset for spin-offs.
+
+Three tables belong to personal finances only. The tax engine never reads them, and they are removed with their user.
+
+| Table | Key | Content |
+|---|---|---|
+| `FinanceScenario` | id, unique name per user | Inputs of a saved forecast. The forecast itself is never stored |
+| `BalanceCheckpoint` | id, unique account, asset and day | Signed balance at the end of a day, `MANUAL` or `STATEMENT`. Removed with its account |
+| `AssetPrice` | user, asset and day | Closing price of one unit, its currency (fiat or another asset such as USDT) and its origin: `MANUAL`, `FILE`, `MARKET` or `BROKER` |
+
 PostgreSQL, Prisma. All amounts `Decimal` → `numeric(38,18)` for quantities and `numeric(20,2)` for PLN field values; FX rates `numeric(18,8)`. Every user-owned table has `userId` (indexed) and all queries are scoped by it. Timestamps stored as `timestamptz` (UTC) **plus** the original string and timezone.
 
 ## Entities

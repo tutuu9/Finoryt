@@ -2,6 +2,8 @@
 
 ## Product boundary
 
+The web and Mini App include [personal finances](finance.md) under [ADR-0013](adr/0013-personal-finance.md) and [ADR-0014](adr/0014-portfolio-value.md). Account history, stocks, ETFs, spending, subscriptions, goals, reserves, local suggestions, saved scenarios, stated balances, and the value and returns of the investments are separate from tax eligibility.
+
 Finoryt prepares the **virtual-currency part of PIT-38** (część E and F, art. 30b ust. 1a ustawy o PIT) for an individual Polish tax resident. It covers: importing operations, FX rates, reconciliation with bank payments, supporting documents, calculation, report and tax reminders. The user files the return themselves via Twój e-PIT / e-Deklaracje.
 
 ### In scope (MVP)
@@ -21,11 +23,11 @@ Finoryt prepares the **virtual-currency part of PIT-38** (część E and F, art.
 
 ### Post-MVP
 
-Read-only API sync for more sources, PDF/XLSX export, ICS export, PWA, additional sources and tax years. Portfolio market value and capital analytics stay out of scope (decided 2026-11-29).
+Read-only API sync for more sources, PDF/XLSX export, ICS export, PWA, additional sources and tax years. A price service for shares and funds, scheduled price updates and a net-worth total are not planned.
 
 ### Out of scope
 
-XTB, stocks, ETFs, dividends, PIT-8C; budgets, subscriptions, card spending, net-worth analytics; business crypto activity (PIT-B); filing on the user's behalf; any write operation on exchanges/banks; storing seed phrases or private keys.
+Securities tax, dividend tax, PIT-8C reconciliation, net-worth analytics, business crypto activity (PIT-B); filing on the user's behalf; any write operation on exchanges/banks; storing seed phrases or private keys.
 
 ## First end-to-end scenario (acceptance criteria)
 
@@ -38,7 +40,7 @@ The first implemented exchange path uses OKX EU sync under [ADR-0010](adr/0010-a
 3. Each imported row produces a normalized event linked to its raw record; fiat legs get an NBP rate from the last business day before the event date, with table number stored.
 4. Deposits/transfers are **not** classified as acquisition or revenue; they appear as "needs review" only if ambiguous.
 5. The user can reclassify one event with a reason; the change is visible in the event history and the calculation updates.
-6. The tax engine outputs poz. 36–45 (with 2025 mapping, and a 2026 *provisional* mapping), each amount drillable to contributing events.
+6. The tax engine outputs poz. 36–45 for verified 2025 rules. Provisional 2026 results use semantic fields only. Each amount links to contributing events.
 7. If any event is unreviewed or a rate is missing, the summary is marked **preliminary** with the list of blockers.
 8. The user downloads the summary and a detail CSV; totals in the CSV reconcile to the summary; CSV cells are formula-escaped.
 9. All of the above runs in Docker Compose on a clean machine, UI in PL and EN.

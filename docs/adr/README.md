@@ -14,5 +14,7 @@ Format: Context → Decision → Consequences. Status: Proposed / Accepted / Sup
 | [0008](0008-auth.md) | Better Auth, self-hosted sessions | Accepted |
 | [0009](0009-license-mit.md) | MIT license | Accepted |
 | [0010](0010-api-first-exchanges.md) | API-first for exchanges, files for banks | Accepted |
-| [0011](0011-telegram-primary-interface.md) | Telegram bot + Mini App as the primary interface | Accepted |
-| [0012](0012-bybit-orc-in-app-sync.md) | Bybit EU in-app sync deferred: no JS ORC reader | Accepted |
+| [0011](0011-telegram-primary-interface.md) | Telegram bot + Mini App as the primary interface | Accepted (scope limits superseded by 0013 and 0014) |
+| [0012](0012-bybit-orc-in-app-sync.md) | Bybit EU sync via Python and pyarrow | Revised |
+| [0013](0013-personal-finance.md) | Personal finances alongside the crypto tax ledger | Accepted |
+| [0014](0014-portfolio-value.md) | Portfolio value, returns and stated balances | Accepted |

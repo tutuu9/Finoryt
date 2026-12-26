@@ -1,7 +1,7 @@
 import { URL } from 'node:url';
 
 const fetch = globalThis.fetch;
-const fixtureHosts = new Set(['https://eea.okx.com', 'https://api.nbp.pl']);
+const fixtureHosts = new Set(['https://eea.okx.com', 'https://live.trading212.com', 'https://api.nbp.pl']);
 
 globalThis.fetch = async (input, init) => {
   const url = new URL(input);

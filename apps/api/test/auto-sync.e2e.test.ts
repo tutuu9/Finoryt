@@ -67,6 +67,12 @@ describe.skipIf(!dockerAvailable)('automatic sync', { timeout: 180_000 }, () => 
     expect(await autoSync.tick()).toEqual({ queued: 0, notified: 0 });
   });
 
+  it('offers no schedule for a source that is only read on request', async () => {
+    const { id } = (await h.agent.post('/api/v1/accounts').set('Origin', TEST_ORIGIN).send({ source: 'TRADING_212', label: 'Synthetic broker' }).expect(201)).body;
+    await saveKey(id);
+    expect(await view(id)).toMatchObject({ source: 'TRADING_212', autoSync: null, credential: { maskedKey: expect.any(String) } });
+  });
+
   it('skips accounts whose automatic sync is turned off by their owner', async () => {
     await pass(2);
     expect((await setAutoSync(mexc, false)).body.autoSync.enabled).toBe(false);
