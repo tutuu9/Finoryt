@@ -15,3 +15,8 @@ allowBuilds:
   # Optional native builds pulled in by Next.js/next-intl tooling; the build works without them.
   '@parcel/watcher': false
   '@swc/core': false
+# Fixed versions for advisories in the Prisma command line tools. The app does not call these packages.
+overrides:
+  'cross-spawn@>=7.0.0 <7.1.1': '^7.1.1'
+  'effect@<=3.22.0': '^3.22.1'
+  'mysql2@<=3.24.6': '^3.24.7'
