@@ -423,7 +423,7 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     await expect(broker.getByText(formatNumber('0.5', language) + ' × SYNTH')).toBeVisible();
     page.once('dialog', (d) => d.accept());
     await broker.getByRole('button', { name: t.fills }).click();
-    await expect(broker.getByRole('status')).toContainText(t.skipped.replace('{count}', '0'));
+    await expect(broker.getByRole('status').filter({ hasText: t.skipped.replace('{count}', '0') })).toBeVisible();
     for(const source of ['REVOLUT','ZEN']){
       await page.locator('select[name="source"]').selectOption(source);
       await page.getByLabel(messages.accounts.label, { exact: true }).fill('Import '+source);
@@ -511,7 +511,7 @@ test('syncs synthetic OKX data, resolves review, and exports a reconciled PIT-38
     // 0.007 BTC at 15000 EUR and the NBP rate 4.25, two shares at 80 PLN, half a fund unit at 20 EUR.
     await button(finance.portfolio).click();
     await button(portfolio.update).click();
-    await expect(page.getByRole('status')).toContainText(portfolio.updated.replace('{count}', ''));
+    await expect(page.getByRole('status').filter({ hasText: portfolio.updated.replace('{count}', '') })).toBeVisible();
     // The table under the chart repeats these amounts, so look at the holding and at the headline themselves.
     const [holding, headline] = [page.locator('b'), page.locator('p')];
     await expect(holding.filter({ hasText: money('446.25') })).toBeVisible();

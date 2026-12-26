@@ -18,6 +18,7 @@ test('keeps the tax year between sections and asks to sign in again when the ses
     const { pathname } = new URL(route.request().url());
     if (pathname === '/api/v1/setup') return route.fulfill({ json: { required: false } });
     if (!session) return route.fulfill({ status: 401, json: { code: 'NOT_AUTHENTICATED' } });
+    if (pathname === '/api/v1/me') return route.fulfill({ json: {} });
     if (pathname === '/api/v1/accounts') return route.fulfill({ json: [] });
     if (pathname === '/api/v1/events') return route.fulfill({ json: { total: 0, items: [] } });
     return route.fulfill({ status: 503, json: {} });
