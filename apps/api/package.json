@@ -33,7 +33,7 @@
   },
   "devDependencies": {
     "@nestjs/testing": "12.6.3",
-    "@testcontainers/postgresql": "12.2.2",
+    "@testcontainers/postgresql": "12.2.3",
     "@types/express": "5.0.6",
     "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",
